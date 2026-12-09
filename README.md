@@ -1,0 +1,76 @@
+# Kaam — simple task app for staff
+
+Give tasks to staff who can't read much. Staff see a **big picture**, **short
+Hinglish text**, a **colour** for how urgent it is, and can **hear** the task
+(your voice note or the phone reading it aloud). Built for phones and tablets.
+
+## What staff see
+- Tap own name → type PIN on big number pad (stays logged in 30 days).
+- One card per task, most urgent first:
+  🔴 **Late** (blinking) · 🟠 **Jaldi** (due in 2 hours) · 🟡 **Aaj** (today) · 🟢 **Baad mein** · ✅ **Ho gaya**
+- Counter bar at the top shows how many of each colour.
+- **▶️ Suno** plays your voice note — that task card lights up blue, the
+  others fade, and a bar shows how much is left. **🔊 Padho** reads the text aloud.
+- **✋ Shuru** = started. **✅ Ho gaya** = done (asks "Ho gaya? Haan / Nahi" to stop mistakes).
+- **🔔 Alert chalu karo** once → phone notifications: 🟢 new task, 🟠 due soon, 🔴 late.
+
+## What the owner (admin) does
+1. **👥 Staff** tab: add a name + 4–6 digit PIN. Reset a PIN or switch a person off.
+2. **➕ Naya Kaam** tab: pick the person → type the task in English →
+   **Simple Hinglish banao** (you can edit the result) → pick a picture →
+   pick a time (1 ghanta / 3 ghante / Aaj shaam 6 / Kal subah 10 or any time) →
+   optional **🎤 voice note** (up to 2 min) → **Kaam bhejo**.
+3. **📋 Sab Kaam** tab: all tasks, colour-coded, filter by person, ⏰ +1 hour, ✅ done, 🗑️ delete.
+   Red number on the tab = how many are late. You also get a 🔴 notification when a task goes late.
+
+## Setup
+Needs **Node.js 22.13 or newer**.
+```sh
+npm install
+npm run create-admin -- owner      # asks for a password (min 10 characters)
+npm start                          # http://localhost:3000
+npm run setup-hooks                # once: turns on the "no push without my OK" git hook
+```
+
+### For real use: HTTPS (required for notifications + microphone)
+Put the app behind an HTTPS proxy. Easiest is [Caddy](https://caddyserver.com):
+```
+kaam.your-domain.com {
+    reverse_proxy localhost:3000
+}
+```
+then start the app with `TRUST_PROXY=1 npm start`.
+On an iPhone, notifications only work after **Share → Add to Home Screen** (iOS 16.4+).
+On Android Chrome they work straight away.
+
+### Settings (environment variables)
+| Name | Default | Meaning |
+|---|---|---|
+| `PORT` | 3000 | Port |
+| `DATA_DIR` | `./data` | Database + voice notes. **Back this folder up.** |
+| `TRUST_PROXY` | off | Set `1` only behind an HTTPS proxy |
+| `COOKIE_SECURE` | on | Set `0` only for testing on plain http |
+| `ANTHROPIC_API_KEY` | none | Optional. Turns on better AI Hinglish (via Claude). Without it, built-in word rules are used (free, offline). Task text is sent to Anthropic when on. |
+| `VAPID_SUBJECT` | placeholder | `mailto:you@example.com` for push services |
+
+## Project map
+| Path | What it is |
+|---|---|
+| `server/index.js` | Web server, security headers, serves `public/` |
+| `server/api.js` | **All** API endpoints (16) |
+| `server/auth.js` | Login, PIN/password hashing, sessions, lockout |
+| `server/security.js` | Input checks, size limits, CSRF, rate limiter |
+| `server/db.js` | SQLite database + migrations |
+| `server/hinglish.js` | English → simple Hinglish + picture picker |
+| `server/push.js` | Push notifications + due-time watcher (every minute) |
+| `server/events.js` | Event bus for future attendance / billing modules |
+| `server/cli.js` | `create-admin` command |
+| `public/` | Screens: `index.html` login, `staff.html`, `admin.html`, `sw.js` notifications |
+| `test/` | Security tests (`npm test`) |
+| `integrations/` | How to plug in attendance / billing later |
+| `RULES.md`, `BUILD_MANUAL.md`, `CLAUDE.md` | Rules + step-by-step manual for every build session |
+| `sessionsummary.md` | One entry per session, newest on top |
+| `reports/` | Change report for every finished task |
+| `SECURITY_AUDIT.md` | Endpoint-by-endpoint audit + open risks |
+| `PUSH_REPORT.md` | App map + changes, made before every push (`npm run push-report`) |
+| `.githooks/pre-push`, `.claude/settings.json`, `scripts/` | No-auto-push and accountability hooks |

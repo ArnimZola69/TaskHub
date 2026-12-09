@@ -1,0 +1,23 @@
+#!/bin/sh
+# No automatic pushes. Every push needs: the accountability files (checked by
+# scripts/pre-push-check.js) AND the owner's approval.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+node scripts/pre-push-check.js || exit 1
+
+echo ""
+echo "======================================================"
+echo " PUSH NEEDS OWNER APPROVAL. Read PUSH_REPORT.md first."
+echo "======================================================"
+if [ "$KAAM_PUSH_APPROVED" = "yes" ]; then
+  # Only allowed after the owner said yes; Claude Code also asks the owner
+  # before running any git push (see .claude/settings.json).
+  echo "Approved by owner (KAAM_PUSH_APPROVED=yes)."
+  exit 0
+fi
+if ( : < /dev/tty ) 2>/dev/null; then
+  printf "Type PUSH to approve, anything else to cancel: "
+  read answer < /dev/tty
+  [ "$answer" = "PUSH" ] && exit 0
+fi
+echo "Push cancelled."
+exit 1

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e88e5">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<title>Kaam</title>
+</head>
+<body>
+<main id="app" class="login">
+  <section id="staff-pick">
+    <h1>👋 Apna naam dabao</h1>
+    <div id="staff-list" class="name-grid"></div>
+  </section>
+  <section id="pin-pad" hidden>
+    <button class="back" id="pin-back" aria-label="Back">⬅</button>
+    <h1 id="pin-name"></h1>
+    <div id="pin-dots" class="pin-dots"></div>
+    <div class="keypad" id="keypad"></div>
+    <p id="pin-msg" class="msg"></p>
+  </section>
+  <section id="admin-login" hidden>
+    <button class="back" id="admin-back" aria-label="Back">⬅</button>
+    <h1>Admin</h1>
+    <form id="admin-form" class="form">
+      <label>Username <input name="username" autocomplete="username" required maxlength="50"></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <button class="btn big primary" type="submit">Login</button>
+      <p id="admin-msg" class="msg"></p>
+    </form>
+  </section>
+  <button id="admin-link" class="link">Admin login</button>
+</main>
+<script src="/common.js"></script>
+<script src="/login.js"></script>
+</body>
+</html>

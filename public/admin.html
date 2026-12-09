@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e88e5">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<title>Kaam Admin</title>
+</head>
+<body>
+<header class="top">
+  <nav class="tabs">
+    <button data-tab="new" class="tab on">➕ Naya Kaam</button>
+    <button data-tab="list" class="tab">📋 Sab Kaam <b id="late-badge" class="badge" hidden></b></button>
+    <button data-tab="staff" class="tab">👥 Staff</button>
+  </nav>
+  <button id="bell" class="btn icon-btn" hidden>🔔</button>
+  <button id="logout" class="btn icon-btn" aria-label="Logout">🚪</button>
+</header>
+
+<main>
+  <!-- New task -->
+  <section id="tab-new" class="panel">
+    <form id="new-form" class="form">
+      <div class="step"><b>1</b> Kisko?</div>
+      <div id="staff-choice" class="name-grid small"></div>
+
+      <div class="step"><b>2</b> Kya kaam? (English ya Hinglish)</div>
+      <textarea id="text-en" maxlength="500" rows="2" placeholder="e.g. Clean the kitchen floor before 5 pm" required></textarea>
+      <button type="button" id="translate" class="btn">🔤 Simple Hinglish banao</button>
+      <label>Staff ko yeh dikhega (edit kar sakte hain)
+        <textarea id="text-hi" maxlength="500" rows="2" required></textarea>
+      </label>
+      <div id="icon-choice" class="icon-grid"></div>
+
+      <div class="step"><b>3</b> Kab tak?</div>
+      <div id="due-quick" class="row wrap"></div>
+      <input type="datetime-local" id="due-at" required>
+
+      <div class="step"><b>4</b> Voice note (optional)</div>
+      <div class="row wrap">
+        <button type="button" id="rec" class="btn">🎤 Record</button>
+        <audio id="rec-preview" controls hidden></audio>
+        <button type="button" id="rec-del" class="btn" hidden>🗑️</button>
+        <span id="rec-time" class="muted"></span>
+      </div>
+
+      <button type="submit" class="btn big primary" id="save">✅ Kaam bhejo</button>
+      <p id="new-msg" class="msg"></p>
+    </form>
+  </section>
+
+  <!-- All tasks -->
+  <section id="tab-list" class="panel" hidden>
+    <div id="alert-bar" class="alert-bar"></div>
+    <select id="filter-staff"><option value="">Sab staff</option></select>
+    <div id="task-list" class="cards compact"></div>
+  </section>
+
+  <!-- Staff -->
+  <section id="tab-staff" class="panel" hidden>
+    <form id="staff-form" class="form row wrap">
+      <input id="staff-name" placeholder="Naam" maxlength="40" required>
+      <input id="staff-pin" placeholder="PIN (4-6 number)" inputmode="numeric" pattern="\d{4,6}" maxlength="6" required>
+      <button class="btn primary" type="submit">➕ Staff jodo</button>
+    </form>
+    <p id="staff-msg" class="msg"></p>
+    <div id="staff-table"></div>
+  </section>
+</main>
+<script src="/common.js"></script>
+<script src="/admin.js"></script>
+</body>
+</html>

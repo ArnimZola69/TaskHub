@@ -1,0 +1,48 @@
+# Security Audit
+
+**Last full audit:** 2026-12-09 (Session 001, first build)
+**How:** every endpoint read line by line + `npm test` (20 automated security tests in
+`test/security.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
+
+## Protections on every request
+| Layer | What it does (simple words) | Where |
+|---|---|---|
+| Security headers | Browser only runs our own scripts; page can't be put inside other sites; files aren't "guessed" as other types | `server/security.js` `SECURITY_HEADERS` |
+| HTTPS-only cookie | Login cookie is `HttpOnly` (scripts can't read it), `SameSite=Strict`, `Secure` | `server/auth.js` |
+| CSRF block | Changes need the `X-Kaam: 1` header and same Origin, so other websites can't act as you | `checkCsrf` |
+| Login lock | 5 wrong tries per account per device → locked 15 min; 20 per device overall | `attemptLogin` |
+| Password storage | PINs and passwords stored only as scrypt hashes; session tokens stored only as SHA-256 | `server/auth.js` |
+| Input checks | Every field checked for type, length and allowed values; SQL always uses `?` placeholders | `server/security.js`, `server/api.js` |
+| Size limits | JSON max 16 KB, audio max 3 MB, request timeouts | `readBody` |
+| Static files | Only files that exist in `public/` at start-up can be served; no `../` tricks | `server/index.js` |
+| Errors | Users only see short messages, never code details | `server/index.js` |
+
+## Endpoint table (all 16 endpoints)
+| # | Endpoint | Who | Checks | Result |
+|---|---|---|---|---|
+| 1 | `GET /api/login-staff` | public | Returns only id, first name, colour of active staff. Needed for the tap-your-name login. | OK (see risk R1) |
+| 2 | `POST /api/login` | public | CSRF, 2 KB limit, input checks, lockout, same error for unknown user and wrong password, constant-time compare | OK (see risk R2) |
+| 3 | `POST /api/logout` | public | CSRF; deletes session on server | OK |
+| 4 | `GET /api/me` | user | Returns own id, name, role, colour only | OK |
+| 5 | `GET /api/staff` | admin | No PIN hashes returned | OK |
+| 6 | `POST /api/staff` | admin | CSRF, name 1–40, PIN 4–6 digits, hashed | OK |
+| 7 | `PATCH /api/staff/:id` | admin | CSRF, staff-only target (cannot edit admins), new PIN or "off" logs staff out everywhere and removes their push devices | OK |
+| 8 | `GET /api/tasks` | user | Staff get only their own tasks, without the English owner text; limit 300/1000 rows | OK |
+| 9 | `POST /api/tasks` | admin | CSRF, text 1–500, icon from fixed list, due date within sane range, staff must be active | OK |
+| 10 | `PATCH /api/tasks/:id` | user | Staff: own task only, may only send `status` = doing/done. Admin: each field checked; column names fixed in code | OK |
+| 11 | `DELETE /api/tasks/:id` | admin | CSRF; also deletes the voice file | OK |
+| 12 | `POST /api/tasks/:id/audio` | admin | CSRF, 3 MB limit, 5 allowed audio types, real file bytes checked, random file name, file mode 600 | OK |
+| 13 | `GET /api/tasks/:id/audio` | user | Own task only (404 otherwise), stored type + `nosniff`, `no-store` cache | OK |
+| 14 | `POST /api/translate` | admin | CSRF, 500 chars, 30/min per admin (limits AI cost) | OK (see risk R4) |
+| 15 | `GET /api/push/key` | user | Public VAPID key only (private key never leaves server) | OK |
+| 16 | `POST /api/push/subscribe` | user | CSRF, 4 KB, only https endpoints of real push services (Google, Mozilla, Apple, Microsoft), key format check, max 5 devices/person | OK |
+
+
+## Open risks (not fixed — owner decision needed)
+- **R1 — Staff names visible before login.** Anyone who can open the app sees staff first names. Needed so staff can tap their name instead of typing. Fix if needed: run the app only on shop Wi-Fi / VPN.
+- **R2 — 4-digit PINs are short.** Lockout stops guessing from one device, but an attacker with many devices/IPs could try more. Advice: use 6-digit PINs, keep the app on private network or behind a login proxy.
+- **R3 — Lockout memory resets on restart.** Counters are in memory. Small risk; restarting the app clears them.
+- **R4 — AI translation sends task text to Anthropic** (only if `ANTHROPIC_API_KEY` is set). Off by default. Don't put private customer data in task text if it's on.
+- **R5 — HTTPS is not built in.** Must run behind an HTTPS proxy (e.g. Caddy) for real use; push notifications and the microphone only work on HTTPS. Don't set `COOKIE_SECURE=0` in real use.
+- **R6 — `TRUST_PROXY=1`** must only be set when the app is behind a proxy; otherwise people could fake their IP to dodge the login lock.
+- **R7 — Backups.** `data/` (database + voice notes) is not backed up by the app. Copy it daily.

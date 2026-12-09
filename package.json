@@ -1,0 +1,19 @@
+{
+  "name": "kaam-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simple task assignment app for staff who read little: Hinglish text, voice notes, colour-coded due alerts, push notifications.",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "create-admin": "node --disable-warning=ExperimentalWarning server/cli.js create-admin",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "setup-hooks": "sh scripts/setup-hooks.sh",
+    "push-report": "node scripts/push-report.js",
+    "summaries": "node scripts/last-summaries.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "web-push": "^3.6.7"
+  }
+}
