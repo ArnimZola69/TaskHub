@@ -3,7 +3,7 @@
   "short_name": "Kaam",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fafafa",
-  "theme_color": "#1e88e5",
+  "background_color": "#0b0e1a",
+  "theme_color": "#0b0e1a",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

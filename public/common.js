@@ -81,7 +81,37 @@ const Kaam = (() => {
     return 'Notification' in window && Notification.permission === 'granted';
   }
 
+  // Small message at the bottom instead of browser alert boxes.
+  let toastTimer = null;
+  function toast(text, kind = '') {
+    let t = document.getElementById('toast');
+    if (!t) { t = el('div', { id: 'toast', class: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.append(t); }
+    t.textContent = text; t.className = `toast show ${kind}`;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = 'toast'; }, 2600);
+  }
+
+  // Big in-app question box. Resolves true/false, or the typed value / null with input.
+  function modal({ icon = '', title, ok = '✅ Haan', cancel = '❌ Nahi', okClass = 'ok', input = null }) {
+    return new Promise((resolve) => {
+      const field = input ? el('input', { inputmode: input.inputmode || 'text', placeholder: input.placeholder || '', maxlength: input.maxlength || 100, autocomplete: 'off' }) : null;
+      const close = (v) => { box.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+      const yes = () => close(field ? (field.value.trim() || null) : true);
+      const onKey = (e) => { if (e.key === 'Escape') close(field ? null : false); if (e.key === 'Enter' && field) yes(); };
+      const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', onclick: (e) => { if (e.target === box) close(field ? null : false); } },
+        el('div', { class: 'modal-box' },
+          icon ? el('div', { class: 'modal-icon' }, icon) : null,
+          el('p', { class: 'modal-q' }, title),
+          field,
+          el('div', { class: 'row' },
+            el('button', { class: `btn big ${okClass}`, onclick: yes }, ok),
+            el('button', { class: 'btn big', onclick: () => close(field ? null : false) }, cancel))));
+      document.body.append(box);
+      document.addEventListener('keydown', onKey);
+      (field || box.querySelector('button')).focus();
+    });
+  }
+
   async function logout() { try { await api('POST', '/api/logout'); } finally { location.href = '/'; } }
 
-  return { api, dueState, ORDER, dueText, el, speak, enablePush, pushEnabled, logout };
+  return { api, dueState, ORDER, dueText, el, speak, enablePush, pushEnabled, logout, toast, modal };
 })();

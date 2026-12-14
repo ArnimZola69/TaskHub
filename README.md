@@ -4,8 +4,16 @@ Give tasks to staff who can't read much. Staff see a **big picture**, **short
 Hinglish text**, a **colour** for how urgent it is, and can **hear** the task
 (your voice note or the phone reading it aloud). Built for phones and tablets.
 
+Dark, high-contrast theme with bright colours that only mean urgency.
+
+## Login page
+- Switch at the top: **👷 Staff** or **🔐 Admin**.
+- Staff tap their name (the person who logged in last on this phone is shown first with ⭐), then type the PIN on a big number pad. A wrong PIN shakes the dots red. Tablets with a keyboard can type the PIN too.
+- Admin: username + password with a 👁 show-password button.
+
 ## What staff see
-- Tap own name → type PIN on big number pad (stays logged in 30 days).
+- Stays logged in 30 days.
+- Tap a colour chip at the top to see only those tasks (tap again for all).
 - One card per task, most urgent first:
   🔴 **Late** (blinking) · 🟠 **Jaldi** (due in 2 hours) · 🟡 **Aaj** (today) · 🟢 **Baad mein** · ✅ **Ho gaya**
 - Counter bar at the top shows how many of each colour.
@@ -15,12 +23,14 @@ Hinglish text**, a **colour** for how urgent it is, and can **hear** the task
 - **🔔 Alert chalu karo** once → phone notifications: 🟢 new task, 🟠 due soon, 🔴 late.
 
 ## What the owner (admin) does
+Tabs are at the bottom on phones (easy to reach with a thumb) and at the top on tablets. Every action shows a short message at the top; questions open a big Haan / Nahi box.
+
 1. **👥 Staff** tab: add a name + 4–6 digit PIN. Reset a PIN or switch a person off.
 2. **➕ Naya Kaam** tab: pick the person → type the task in English →
    **Simple Hinglish banao** (you can edit the result) → pick a picture →
    pick a time (1 ghanta / 3 ghante / Aaj shaam 6 / Kal subah 10 or any time) →
    optional **🎤 voice note** (up to 2 min) → **Kaam bhejo**.
-3. **📋 Sab Kaam** tab: all tasks, colour-coded, filter by person, ⏰ +1 hour, ✅ done, 🗑️ delete.
+3. **📋 Sab Kaam** tab: all tasks, colour-coded, tap a colour chip or pick a person to filter, ⏰ +1 hour, ✅ done, 🗑️ delete.
    Red number on the tab = how many are late. You also get a 🔴 notification when a task goes late.
 
 ## Setup

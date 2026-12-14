@@ -1,6 +1,6 @@
 # Security Audit
 
-**Last full audit:** 2026-12-09 (Session 001, first build)
+**Last full audit:** 2026-12-14 (Session 002, new dark UI + login page). Previous: 2026-12-09 (Session 001).
 **How:** every endpoint read line by line + `npm test` (20 automated security tests in
 `test/security.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
 
@@ -37,6 +37,12 @@
 | 15 | `GET /api/push/key` | user | Public VAPID key only (private key never leaves server) | OK |
 | 16 | `POST /api/push/subscribe` | user | CSRF, 4 KB, only https endpoints of real push services (Google, Mozilla, Apple, Microsoft), key format check, max 5 devices/person | OK |
 
+
+## Session 002 check (screens only)
+- No endpoint, server file or security setting changed. All 16 endpoints re-checked against the table above: unchanged, still OK.
+- Content-Security-Policy **not** loosened: no inline styles or scripts, no `innerHTML`, no outside fonts or files. Colours are set through the browser's style API, which the policy allows.
+- New: the login screen remembers the **last staff id** in the phone's local storage to show "⭐ Pichhli baar" first. It is only a number, no PIN or token; staff names are already public on that screen (R1).
+- Browser alert/confirm/prompt boxes replaced by in-app pop-ups; typed text is shown with `textContent` only (no HTML injection).
 
 ## Open risks (not fixed — owner decision needed)
 - **R1 — Staff names visible before login.** Anyone who can open the app sees staff first names. Needed so staff can tap their name instead of typing. Fix if needed: run the app only on shop Wi-Fi / VPN.

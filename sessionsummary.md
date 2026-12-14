@@ -3,6 +3,14 @@
 Newest session on **top**. Every agent must read the **last 15** before starting
 (`npm run summaries`). Format is in `BUILD_MANUAL.md` step 6.
 
+## Session 002 — 2026-12-14 — Dark vibrant UI + proper login page
+**Asked:** Easier, more modern screens with a dark, vibrant theme and a proper login page.
+**Done:** All screens restyled (dark background, purple→blue brand, bright urgency colours, bigger touch targets). New login page with Staff/Admin switch, ⭐ last staff first, shaking red PIN dots on a wrong PIN, keyboard PIN entry, show-password. Staff: colour chips filter tasks, big Ho gaya button, in-app pop-ups and messages. Admin: bottom tab bar on phones, step cards with ✔, highlighted time chips with the date in words, filters, in-app pop-ups instead of browser alert/confirm/prompt. Screens only.
+**Files:** see `reports/2026-12-14-session-002-dark-ui-login.md`
+**Tests / audit:** `npm test` 20/20; `npm audit` 0; no endpoint changes; CSP unchanged; `SECURITY_AUDIT.md` updated.
+**Open problems / next steps:** Real-phone HTTPS test of push + mic still pending. Open risks R1–R7 unchanged.
+**Notes for next agent:** Use `Kaam.toast()` / `Kaam.modal()` from `public/common.js` — never browser alert/confirm/prompt. Colours are CSS variables at the top of `style.css`; `--c` on a card/element = its urgency/staff colour (set with `cssColor` or `style.setProperty`, never `style=""`). Tabbar is fixed at the bottom below 720 px (`body.has-tabbar`).
+
 ## Session 001 — 2026-12-09 — First build of the Kaam app
 **Asked:** Task app for staff who can't read much: Hinglish helper, voice notes with the task highlighted, colour-coded due alerts, push notifications, phone/tablet first, room for attendance/billing. Plus rules, manual, security audit, accountability reports, no-auto-push hook + push report, session summaries.
 **Done:** Whole app built (Node 22 + built-in SQLite, plain HTML/JS, 16 endpoints). Staff: tap name + PIN, colour cards (red/orange/yellow/green/grey), Suno/Padho with card highlight, Shuru, Ho gaya with confirm, notifications. Admin: 4-step new task with Hinglish + icon + quick due times + voice note, task list with filters, staff management. Due watcher sends 🟠/🔴 notifications every minute. Rules/manual/audit/hooks set up.
