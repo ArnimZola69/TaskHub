@@ -4,10 +4,10 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { SECURITY_HEADERS, HttpError } = require('./security');
-const { db } = require('./db');
 const auth = require('./auth');
 const push = require('./push');
 const { handleApi, json } = require('./api');
+const setup = require('./setup');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -53,8 +53,7 @@ server.headersTimeout = 20e3;
 
 function start(port = PORT, host = HOST) {
   push.init();
-  const hasAdmin = db.prepare("SELECT 1 FROM users WHERE role = 'admin'").get();
-  if (!hasAdmin) console.warn('\n  No admin yet. Run:  npm run create-admin -- <username>\n');
+  setup.printCode(); // only prints when there is no admin yet
   push.startWatcher();
   setInterval(auth.purgeExpiredSessions, 3600e3).unref();
   return new Promise((resolve) => server.listen(port, host, () => resolve(server)));

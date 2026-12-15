@@ -37,10 +37,18 @@ Tabs are at the bottom on phones (easy to reach with a thumb) and at the top on 
 Needs **Node.js 22.13 or newer**.
 ```sh
 npm install
-npm run create-admin -- owner      # asks for a password (min 10 characters)
 npm start                          # http://localhost:3000
 npm run setup-hooks                # once: turns on the "no push without my OK" git hook
 ```
+
+### Create your admin login (first time only)
+1. Start the app. The server window shows a box: **FIRST-TIME SETUP** with a code like `SBEDM-BV36S`.
+2. Open the app. Instead of the normal login it shows **🛠️ Pehli baar setup**.
+3. Type the code, choose a username and a password (min 10 characters), press **✅ Admin banao**. You are logged in.
+4. After that the setup page is gone for good; log in with **🔐 Admin**.
+
+The code changes every time the server restarts. Forgot your password? In the project folder run
+`npm run create-admin -- <username>` to set a new one (this also creates extra admins).
 
 ### For real use: HTTPS (required for notifications + microphone)
 Put the app behind an HTTPS proxy. Easiest is [Caddy](https://caddyserver.com):

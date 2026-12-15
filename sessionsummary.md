@@ -3,6 +3,14 @@
 Newest session on **top**. Every agent must read the **last 15** before starting
 (`npm run summaries`). Format is in `BUILD_MANUAL.md` step 6.
 
+## Session 003 — 2026-12-15 — First-time admin setup page
+**Asked:** Owner asked for the login username/password; none existed (only throwaway test accounts). Owner chose to create the admin from a setup page in the app.
+**Done:** When no admin exists, the server prints a one-time 10-character setup code and the login page shows "Pehli baar setup" (code + username + password twice). New endpoint `POST /api/setup` (first run only, code + lockout + CSRF + transaction); `GET /api/login-staff` now returns `{ staff, setupNeeded }`. `npm run create-admin` stays as the password-reset tool.
+**Files:** see `reports/2026-12-15-session-003-first-time-setup.md`
+**Tests / audit:** `npm test` 27/27 (7 new in `test/setup.test.js`); `npm audit` 0; `SECURITY_AUDIT.md` now 17 endpoints, new risk R8.
+**Open problems / next steps:** Real-phone HTTPS test of push + mic still pending. No password-reset screen in the app (terminal only) — owner hasn't asked for one.
+**Notes for next agent:** `Kaam.api()` treats ANY 401 as "logged out" and reloads to `/` — for wrong codes or wrong-input answers on pages that are already public, use 403/400, not 401. The setup code lives only in memory (`server/setup.js`); tests read it via `setup.currentCode()`.
+
 ## Session 002 — 2026-12-14 — Dark vibrant UI + proper login page
 **Asked:** Easier, more modern screens with a dark, vibrant theme and a proper login page.
 **Done:** All screens restyled (dark background, purple→blue brand, bright urgency colours, bigger touch targets). New login page with Staff/Admin switch, ⭐ last staff first, shaking red PIN dots on a wrong PIN, keyboard PIN entry, show-password. Staff: colour chips filter tasks, big Ho gaya button, in-app pop-ups and messages. Admin: bottom tab bar on phones, step cards with ✔, highlighted time chips with the date in words, filters, in-app pop-ups instead of browser alert/confirm/prompt. Screens only.

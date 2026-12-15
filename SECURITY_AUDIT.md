@@ -1,8 +1,8 @@
 # Security Audit
 
-**Last full audit:** 2026-12-14 (Session 002, new dark UI + login page). Previous: 2026-12-09 (Session 001).
-**How:** every endpoint read line by line + `npm test` (20 automated security tests in
-`test/security.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
+**Last full audit:** 2026-12-15 (Session 003, first-time admin setup page). Previous: 2026-12-14 (Session 002), 2026-12-09 (Session 001).
+**How:** every endpoint read line by line + `npm test` (27 automated security tests in
+`test/security.test.js` and `test/setup.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
 
 ## Protections on every request
 | Layer | What it does (simple words) | Where |
@@ -17,10 +17,10 @@
 | Static files | Only files that exist in `public/` at start-up can be served; no `../` tricks | `server/index.js` |
 | Errors | Users only see short messages, never code details | `server/index.js` |
 
-## Endpoint table (all 16 endpoints)
+## Endpoint table (all 17 endpoints)
 | # | Endpoint | Who | Checks | Result |
 |---|---|---|---|---|
-| 1 | `GET /api/login-staff` | public | Returns only id, first name, colour of active staff. Needed for the tap-your-name login. | OK (see risk R1) |
+| 1 | `GET /api/login-staff` | public | Returns only id, first name, colour of active staff, and `setupNeeded` (yes/no: does an admin exist yet). Needed for the tap-your-name login and first-time setup. | OK (see risk R1) |
 | 2 | `POST /api/login` | public | CSRF, 2 KB limit, input checks, lockout, same error for unknown user and wrong password, constant-time compare | OK (see risk R2) |
 | 3 | `POST /api/logout` | public | CSRF; deletes session on server | OK |
 | 4 | `GET /api/me` | user | Returns own id, name, role, colour only | OK |
@@ -35,8 +35,14 @@
 | 13 | `GET /api/tasks/:id/audio` | user | Own task only (404 otherwise), stored type + `nosniff`, `no-store` cache | OK |
 | 14 | `POST /api/translate` | admin | CSRF, 500 chars, 30/min per admin (limits AI cost) | OK (see risk R4) |
 | 15 | `GET /api/push/key` | user | Public VAPID key only (private key never leaves server) | OK |
+| 17 | `POST /api/setup` | public (first run only) | Works **only while no admin exists** (409 after). Needs the 10-character one-time code printed only in the server window (~50 bits, never sent to browsers, new on each restart, deleted after use). 5 wrong codes per device → locked 15 min. CSRF, 2 KB limit, username 3–50 safe characters, password min 10, scrypt-hashed. Database transaction stops two people creating admins at the same moment. Logs the new admin in. | OK (see risk R8) |
 | 16 | `POST /api/push/subscribe` | user | CSRF, 4 KB, only https endpoints of real push services (Google, Mozilla, Apple, Microsoft), key format check, max 5 devices/person | OK |
 
+
+## Session 003 check (first-time setup)
+- New endpoint 17 `POST /api/setup` (owner approved the setup-page approach). Checked against every rule in RULES.md section 3; 7 new tests in `test/setup.test.js`.
+- A wrong setup code returns 403 (not 401) so the login page shows the message instead of reloading.
+- All other 16 endpoints re-checked: unchanged.
 
 ## Session 002 check (screens only)
 - No endpoint, server file or security setting changed. All 16 endpoints re-checked against the table above: unchanged, still OK.
@@ -51,4 +57,5 @@
 - **R4 — AI translation sends task text to Anthropic** (only if `ANTHROPIC_API_KEY` is set). Off by default. Don't put private customer data in task text if it's on.
 - **R5 — HTTPS is not built in.** Must run behind an HTTPS proxy (e.g. Caddy) for real use; push notifications and the microphone only work on HTTPS. Don't set `COOKIE_SECURE=0` in real use.
 - **R6 — `TRUST_PROXY=1`** must only be set when the app is behind a proxy; otherwise people could fake their IP to dodge the login lock.
+- **R8 — First-time setup window.** Until the admin is created, anyone who can open the app sees the setup form. They still need the code from the server window, which they can't see or guess (5 tries per 15 min). Create the admin right after the first start.
 - **R7 — Backups.** `data/` (database + voice notes) is not backed up by the app. Copy it daily.
