@@ -11,10 +11,12 @@ const { HttpError } = sec;
 const hinglish = require('./hinglish');
 const push = require('./push');
 const events = require('./events');
+const setup = require('./setup');
 
 const AUDIO_MAX = 3 * 1024 * 1024; // ~3 minutes of voice
 const COLORS = ['#1e88e5', '#8e24aa', '#00897b', '#f4511e', '#6d4c41', '#3949ab', '#c0ca33', '#d81b60', '#00acc1', '#5e35b1'];
 const PUSH_HOSTS = ['fcm.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com'];
+const passwordLimiter = sec.makeLimiter({ max: 5, windowMs: 15 * 60e3 });
 const translateLimiter = sec.makeLimiter({ max: 30, windowMs: 60e3 });
 
 function json(res, status, data) {
@@ -23,14 +25,14 @@ function json(res, status, data) {
   res.end(body);
 }
 
-const TASK_SELECT = `SELECT t.*, u.name AS staff_name, u.color AS staff_color FROM tasks t JOIN users u ON u.id = t.staff_id`;
+const TASK_SELECT = `SELECT t.*, u.name AS staff_name, u.color AS staff_color, u.group_id AS staff_group_id FROM tasks t JOIN users u ON u.id = t.staff_id`;
 function taskOut(t, role) {
   const o = {
     id: t.id, staffId: t.staff_id, staffName: t.staff_name, staffColor: t.staff_color,
     textHi: t.text_hi, icon: t.icon, dueAt: t.due_at, status: t.status,
     hasAudio: !!t.audio_file, createdAt: t.created_at, doneAt: t.done_at,
   };
-  if (role === 'admin') o.textEn = t.text_en;
+  if (role === 'admin') { o.textEn = t.text_en; o.groupId = t.staff_group_id; }
   return o;
 }
 function loadTask(id) {
@@ -43,6 +45,13 @@ function loadTaskFor(user, id) {
   const t = loadTask(id);
   if (user.role !== 'admin' && t.staff_id !== user.id) throw new HttpError(404, 'Not found');
   return t;
+}
+// groupId from a request: null/"" = no group, otherwise must be an existing group.
+function groupIdOrNull(v) {
+  if (v === null || v === '' || v === undefined) return null;
+  const id = sec.intId(v, 'groupId');
+  if (!db.prepare('SELECT 1 FROM groups WHERE id = ?').get(id)) throw new HttpError(400, 'groupId invalid');
+  return id;
 }
 function activeStaff(id) {
   const s = db.prepare("SELECT id FROM users WHERE id = ? AND role = 'staff' AND active = 1").get(id);
@@ -100,24 +109,87 @@ route('POST', /^\/api\/logout$/, 'public', (req, res) => {
   json(res, 200, { ok: true });
 });
 
-route('GET', /^\/api\/me$/, 'user', (req, res, user) => json(res, 200, user));
+route('GET', /^\/api\/me$/, 'user', (req, res, user) => {
+  const out = { ...user };
+  if (user.role === 'admin') {
+    // Settings shows a warning while the admin still uses the default password.
+    const row = db.prepare('SELECT username, secret_hash FROM users WHERE id = ?').get(user.id);
+    out.username = row.username;
+    out.defaultPassword = auth.verifySecret(setup.PASSWORD, row.secret_hash);
+  }
+  json(res, 200, out);
+});
+
+// Admin changes own password. Needs the current password; other devices are logged out.
+route('POST', /^\/api\/account\/password$/, 'admin', async (req, res, user) => {
+  const key = `pw:${user.id}`;
+  if (passwordLimiter.blocked(key)) throw new HttpError(429, 'Too many tries. Wait 15 minutes.');
+  const b = await sec.readJson(req, 2048);
+  const current = sec.str(b.current, 'current', 1, 200);
+  const next = sec.str(b.next, 'new password', 10, 200);
+  const row = db.prepare('SELECT secret_hash FROM users WHERE id = ?').get(user.id);
+  // 403, not 401: the browser app treats 401 as "logged out".
+  if (!auth.verifySecret(current, row.secret_hash)) { passwordLimiter.hit(key); throw new HttpError(403, 'Wrong current password'); }
+  if (next === current) throw new HttpError(400, 'New password must be different');
+  db.prepare('UPDATE users SET secret_hash = ? WHERE id = ?').run(auth.hashSecret(next), user.id);
+  auth.destroyUserSessions(user.id);
+  auth.createSession(res, user); // keep this device logged in
+  passwordLimiter.clear(key);
+  json(res, 200, { ok: true });
+});
+
+// ---------- Groups / sections (admin) ----------
+route('POST', /^\/api\/groups$/, 'admin', async (req, res) => {
+  const b = await sec.readJson(req);
+  const name = sec.str(b.name, 'name', 1, 30);
+  if (db.prepare('SELECT 1 FROM groups WHERE name = ?').get(name)) throw new HttpError(409, 'Group already exists');
+  if (db.prepare('SELECT COUNT(*) n FROM groups').get().n >= 50) throw new HttpError(400, 'Max 50 groups');
+  const count = db.prepare('SELECT COUNT(*) n FROM groups').get().n;
+  const r = db.prepare('INSERT INTO groups (name, color, created_at) VALUES (?, ?, ?)').run(name, COLORS[(count + 3) % COLORS.length], Date.now());
+  events.emit('group.created', { groupId: Number(r.lastInsertRowid) });
+  json(res, 201, { id: Number(r.lastInsertRowid) });
+});
+
+route('PATCH', /^\/api\/groups\/(\d+)$/, 'admin', async (req, res, user, m) => {
+  const id = sec.intId(m[1], 'id');
+  if (!db.prepare('SELECT 1 FROM groups WHERE id = ?').get(id)) throw new HttpError(404, 'Not found');
+  const b = await sec.readJson(req);
+  const name = sec.str(b.name, 'name', 1, 30);
+  const clash = db.prepare('SELECT id FROM groups WHERE name = ?').get(name);
+  if (clash && clash.id !== id) throw new HttpError(409, 'Group already exists');
+  db.prepare('UPDATE groups SET name = ? WHERE id = ?').run(name, id);
+  json(res, 200, { ok: true });
+});
+
+route('DELETE', /^\/api\/groups\/(\d+)$/, 'admin', (req, res, user, m) => {
+  const id = sec.intId(m[1], 'id');
+  if (!db.prepare('SELECT 1 FROM groups WHERE id = ?').get(id)) throw new HttpError(404, 'Not found');
+  db.prepare('DELETE FROM groups WHERE id = ?').run(id); // staff in it get "no group"
+  events.emit('group.deleted', { groupId: id });
+  json(res, 200, { ok: true });
+});
 
 // ---------- Staff management (admin) ----------
+// Staff list plus the groups (sections) they are sorted into.
 route('GET', /^\/api\/staff$/, 'admin', (req, res) => {
-  json(res, 200, db.prepare(
-    `SELECT u.id, u.name, u.color, u.active,
-       (SELECT COUNT(*) FROM tasks t WHERE t.staff_id = u.id AND t.status != 'done') AS openTasks
-     FROM users u WHERE u.role = 'staff' ORDER BY u.active DESC, u.name`
-  ).all());
+  json(res, 200, {
+    staff: db.prepare(
+      `SELECT u.id, u.name, u.color, u.active, u.group_id AS groupId,
+         (SELECT COUNT(*) FROM tasks t WHERE t.staff_id = u.id AND t.status != 'done') AS openTasks
+       FROM users u WHERE u.role = 'staff' ORDER BY u.active DESC, u.name`
+    ).all(),
+    groups: db.prepare('SELECT id, name, color FROM groups ORDER BY name').all(),
+  });
 });
 
 route('POST', /^\/api\/staff$/, 'admin', async (req, res) => {
   const b = await sec.readJson(req);
   const name = sec.str(b.name, 'name', 1, 40);
   const p = sec.pin(b.pin);
+  const groupId = groupIdOrNull(b.groupId);
   const count = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'staff'").get().n;
-  const r = db.prepare("INSERT INTO users (name, role, secret_hash, color, created_at) VALUES (?, 'staff', ?, ?, ?)")
-    .run(name, auth.hashSecret(p), COLORS[count % COLORS.length], Date.now());
+  const r = db.prepare("INSERT INTO users (name, role, secret_hash, color, group_id, created_at) VALUES (?, 'staff', ?, ?, ?, ?)")
+    .run(name, auth.hashSecret(p), COLORS[count % COLORS.length], groupId, Date.now());
   events.emit('staff.created', { staffId: Number(r.lastInsertRowid) });
   json(res, 201, { id: Number(r.lastInsertRowid) });
 });
@@ -129,6 +201,7 @@ route('PATCH', /^\/api\/staff\/(\d+)$/, 'admin', async (req, res, user, m) => {
   const b = await sec.readJson(req);
   const changes = {};
   if (b.name !== undefined) { db.prepare('UPDATE users SET name = ? WHERE id = ?').run(sec.str(b.name, 'name', 1, 40), id); changes.name = true; }
+  if (b.groupId !== undefined) { db.prepare('UPDATE users SET group_id = ? WHERE id = ?').run(groupIdOrNull(b.groupId), id); changes.groupId = true; }
   if (b.pin !== undefined) {
     db.prepare('UPDATE users SET secret_hash = ? WHERE id = ?').run(auth.hashSecret(sec.pin(b.pin)), id);
     auth.destroyUserSessions(id); changes.pin = true;

@@ -19,6 +19,7 @@
   <button data-tab="new" class="tab on" role="tab"><span class="ti">➕</span>Naya Kaam</button>
   <button data-tab="list" class="tab" role="tab"><span class="ti">📋</span>Sab Kaam<b id="late-badge" class="badge" hidden></b></button>
   <button data-tab="staff" class="tab" role="tab"><span class="ti">👥</span>Staff</button>
+  <button data-tab="settings" class="tab" role="tab"><span class="ti">⚙️</span>Settings<span id="settings-dot" class="alert-dot" hidden></span></button>
 </nav>
 
 <main>
@@ -71,15 +72,40 @@
     <div id="task-list" class="cards"></div>
   </section>
 
-  <!-- Staff -->
+  <!-- Staff, sorted into groups (sections) -->
   <section id="tab-staff" class="panel" hidden>
-    <form id="staff-form" class="step-card">
-      <div class="step-title">➕ Naya staff</div>
-      <input id="staff-name" placeholder="Naam" maxlength="40" required autocomplete="off">
-      <input id="staff-pin" placeholder="PIN (4-6 number)" inputmode="numeric" pattern="\d{4,6}" maxlength="6" required autocomplete="off">
-      <button class="btn primary" type="submit">➕ Staff jodo</button>
-    </form>
-    <div id="staff-table"></div>
+    <div class="top-actions">
+      <button class="btn primary" id="add-staff">➕ Staff jodo</button>
+      <button class="btn" id="add-group">🗂️ Naya group</button>
+    </div>
+    <div id="staff-sections"></div>
+  </section>
+
+  <!-- Settings -->
+  <section id="tab-settings" class="panel" hidden>
+    <div class="form">
+      <div id="default-warn" class="warn-box" hidden>⚠️ Aapka password abhi bhi default (Keshav) hai. Koi bhi andaza laga sakta hai — abhi badlo.</div>
+      <div class="step-card">
+        <div class="step-title">👤 Mera account</div>
+        <div class="setting-row"><span class="grow">Username: <b id="my-username"></b></span>
+          <button class="btn primary" id="change-pass">🔑 Password badlo</button></div>
+      </div>
+      <div class="step-card">
+        <div class="step-title">🔔 Notifications</div>
+        <div class="setting-row"><span class="grow muted" id="push-state"></span>
+          <button class="btn" id="push-on">🔔 Chalu karo</button></div>
+      </div>
+      <div class="step-card">
+        <div class="step-title">🗂️ Groups</div>
+        <div class="setting-row"><span class="grow muted">Staff ko groups (jaise Kitchen, Delivery) mein baanto. 👥 Staff tab mein manage karo.</span>
+          <button class="btn" id="goto-staff">👥 Staff tab</button></div>
+      </div>
+      <div class="step-card">
+        <div class="step-title">🚪 Logout</div>
+        <div class="setting-row"><span class="grow muted">Is device se bahar niklo.</span>
+          <button class="btn danger" id="logout2">🚪 Logout</button></div>
+      </div>
+    </div>
   </section>
 </main>
 <script src="/common.js"></script>

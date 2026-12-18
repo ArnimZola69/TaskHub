@@ -4,7 +4,7 @@ Nothing here is built yet — this explains **where** new modules plug in so the
 task app never needs a rewrite.
 
 ## 1. Same people, same IDs
-Every staff member is a row in `users` (`role = 'staff'`). Attendance and billing
+Every staff member is a row in `users` (`role = 'staff'`), optionally in a `groups` row via `users.group_id`. Attendance and billing
 tables should use `users.id` as the staff ID (`REFERENCES users(id)`).
 
 ## 2. New tables = new migration
@@ -22,6 +22,8 @@ upgrades the database by itself on next start.
 | `task.deleted` | `{ taskId, by }` | |
 | `staff.created` | `{ staffId }` | attendance: create profile |
 | `staff.updated` | `{ staffId, changes }` | attendance: stop tracking when `active` is false |
+| `group.created` | `{ groupId }` | billing: cost centre per group |
+| `group.deleted` | `{ groupId }` | |
 
 Example module `server/modules/attendance.js`:
 ```js

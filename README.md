@@ -25,13 +25,14 @@ Dark, high-contrast theme with bright colours that only mean urgency.
 ## What the owner (admin) does
 Tabs are at the bottom on phones (easy to reach with a thumb) and at the top on tablets. Every action shows a short message at the top; questions open a big Haan / Nahi box.
 
-1. **👥 Staff** tab: add a name + 4–6 digit PIN. Reset a PIN or switch a person off.
-2. **➕ Naya Kaam** tab: pick the person → type the task in English →
+1. **👥 Staff** tab: **➕ Staff jodo** (name, PIN, group) and **🗂️ Naya group** (e.g. Kitchen, Delivery). Staff are shown in sections by group. Tap a person → pop-up to change name, group, PIN, or switch them off. Groups can be renamed or deleted (their staff move to "Bina group").
+2. **➕ Naya Kaam** tab: pick the person (listed under their group) → type the task in English →
    **Simple Hinglish banao** (you can edit the result) → pick a picture →
    pick a time (1 ghanta / 3 ghante / Aaj shaam 6 / Kal subah 10 or any time) →
    optional **🎤 voice note** (up to 2 min) → **Kaam bhejo**.
-3. **📋 Sab Kaam** tab: all tasks, colour-coded, tap a colour chip or pick a person to filter, ⏰ +1 hour, ✅ done, 🗑️ delete.
+3. **📋 Sab Kaam** tab: all tasks, colour-coded, tap a colour chip or pick a group or person to filter, ⏰ +1 hour, ✅ done, 🗑️ delete.
    Red number on the tab = how many are late. You also get a 🔴 notification when a task goes late.
+4. **⚙️ Settings** tab: change your password, turn notifications on, logout. A red dot/warning shows while the password is still the default.
 
 ## Easiest start (no typing)
 1. On GitHub click **Code → Download ZIP** and unzip it.
@@ -60,7 +61,7 @@ The first start creates the admin automatically:
 
 Open the app (it shows the Admin login when there are no staff yet), type these, press **Login ➜**.
 
-⚠ This password is written in the app's code, so anyone who can see the code (or guess it) can log in as admin. Change it as soon as you can: run `npm run create-admin -- keshav` in the project folder and choose a new password (min 10 characters). The app never resets it back.
+⚠ This password is written in the app's code, so anyone who can see the code (or guess it) can log in as admin. Change it as soon as you can: **⚙️ Settings → 🔑 Password badlo** (min 10 characters). The app never resets it back. (Terminal way, e.g. if you forget it: `npm run create-admin -- keshav`.)
 
 ### For real use: HTTPS (required for notifications + microphone)
 Put the app behind an HTTPS proxy. Easiest is [Caddy](https://caddyserver.com):
@@ -87,7 +88,7 @@ On Android Chrome they work straight away.
 | Path | What it is |
 |---|---|
 | `server/index.js` | Web server, security headers, serves `public/` |
-| `server/api.js` | **All** API endpoints (16) |
+| `server/api.js` | **All** API endpoints (20) |
 | `server/setup.js` | Creates the default admin (Keshav) on the first start |
 | `server/auth.js` | Login, PIN/password hashing, sessions, lockout |
 | `server/security.js` | Input checks, size limits, CSRF, rate limiter |

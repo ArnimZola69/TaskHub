@@ -3,6 +3,14 @@
 Newest session on **top**. Every agent must read the **last 15** before starting
 (`npm run summaries`). Format is in `BUILD_MANUAL.md` step 6.
 
+## Session 006 — 2026-12-18 — Settings, password change, staff groups
+**Asked:** Owner wanted in-app settings, proper dialog boxes, password change, and groups to divide staff into sections.
+**Done:** ⚙️ Settings tab (password change with current password, notifications, logout, red warning/dot while password is still Keshav). Staff groups: create/rename/delete (staff kept on delete). Staff tab in sections; add/edit staff in pop-up forms (name, group, new PIN, on/off switch). New-task picker grouped; task list filter by group or person. New generic `Kaam.form()` pop-up. DB migration v2.
+**Files:** see `reports/2026-12-18-session-006-settings-groups.md`
+**Tests / audit:** `npm test` 28/28; `npm audit` 0; 20 endpoints audited (4 new, admin only).
+**Open problems / next steps:** Owner should change the Keshav password. Not built (not asked): assigning one task to a whole group at once; staff changing their own PIN. Windows .bat and HTTPS hosting still pending.
+**Notes for next agent:** Use `Kaam.form({ fields, submit })` for any new settings/edit screens — errors thrown in `submit` show inside the pop-up. Group colours come from the same palette as staff. `GET /api/staff` now returns `{ staff, groups }`.
+
 ## Session 005 — 2026-12-18 — Default admin Keshav / Keshav
 **Asked:** Owner couldn't log in and asked for a fixed admin login: Keshav / Keshav.
 **Done:** `server/setup.js` now creates admin `keshav` (shown as Keshav) with password `Keshav` when no admin exists; never resets it; warns in the server window while unchanged. Removed the setup-code page and `POST /api/setup` (16 endpoints again). Login page opens Admin login when there are no staff.

@@ -198,3 +198,53 @@ test('errors never leak stack traces', async () => {
   const r = await call('PATCH', '/api/tasks/abc', { cookie: admin, body: {} });
   assert.ok(!/at .*\.js/.test(r.text));
 });
+
+test('groups: create, no duplicates, rename, assign staff, delete leaves staff without group', async () => {
+  const g = await call('POST', '/api/groups', { cookie: admin, body: { name: 'Kitchen' } });
+  assert.strictEqual(g.status, 201);
+  assert.strictEqual((await call('POST', '/api/groups', { cookie: admin, body: { name: 'kitchen' } })).status, 409);
+  assert.strictEqual((await call('POST', '/api/groups', { cookie: admin, body: { name: '' } })).status, 400);
+  assert.strictEqual((await call('PATCH', `/api/groups/${g.json.id}`, { cookie: admin, body: { name: 'Rasoi' } })).status, 200);
+  assert.strictEqual((await call('PATCH', '/api/groups/99999', { cookie: admin, body: { name: 'X' } })).status, 404);
+  // assign
+  assert.strictEqual((await call('PATCH', `/api/staff/${ramId}`, { cookie: admin, body: { groupId: 99999 } })).status, 400);
+  assert.strictEqual((await call('PATCH', `/api/staff/${ramId}`, { cookie: admin, body: { groupId: g.json.id } })).status, 200);
+  const n = await call('POST', '/api/staff', { cookie: admin, body: { name: 'Mohan', pin: '9876', groupId: g.json.id } });
+  assert.strictEqual(n.status, 201);
+  let list = (await call('GET', '/api/staff', { cookie: admin })).json;
+  assert.strictEqual(list.groups.find((x) => x.id === g.json.id).name, 'Rasoi');
+  assert.strictEqual(list.staff.find((x) => x.id === ramId).groupId, g.json.id);
+  // task list tells admin the group, never staff
+  assert.ok((await call('GET', '/api/tasks', { cookie: admin })).json.tasks.some((t) => t.groupId === g.json.id));
+  assert.ok((await call('GET', '/api/tasks', { cookie: ram })).json.tasks.every((t) => !('groupId' in t)));
+  // delete
+  assert.strictEqual((await call('DELETE', `/api/groups/${g.json.id}`, { cookie: admin })).status, 200);
+  list = (await call('GET', '/api/staff', { cookie: admin })).json;
+  assert.strictEqual(list.staff.find((x) => x.id === ramId).groupId, null);
+  assert.ok(list.staff.find((x) => x.id === ramId), 'staff is not deleted with the group');
+});
+
+test('admin password change: needs current password, min 10, logs out other devices, lockout', async () => {
+  db.prepare("INSERT INTO users (name, role, username, secret_hash, created_at) VALUES ('boss2','admin','boss2',?,?)").run(hashSecret('first-password-1'), Date.now());
+  const phone = await login({ username: 'boss2', password: 'first-password-1' });
+  const laptop = await login({ username: 'boss2', password: 'first-password-1' });
+  assert.strictEqual((await call('POST', '/api/account/password', { cookie: phone, body: { current: 'wrong', next: 'second-password-2' } })).status, 403);
+  assert.strictEqual((await call('POST', '/api/account/password', { cookie: phone, body: { current: 'first-password-1', next: 'short' } })).status, 400);
+  const ok = await call('POST', '/api/account/password', { cookie: phone, body: { current: 'first-password-1', next: 'second-password-2' } });
+  assert.strictEqual(ok.status, 200);
+  const phoneNew = ok.headers.get('set-cookie').split(';')[0];
+  assert.strictEqual((await call('GET', '/api/me', { cookie: phoneNew })).status, 200, 'this device stays logged in');
+  assert.strictEqual((await call('GET', '/api/me', { cookie: laptop })).status, 401, 'other devices logged out');
+  assert.strictEqual((await call('POST', '/api/login', { body: { username: 'boss2', password: 'first-password-1' } })).status, 401);
+  assert.strictEqual((await call('POST', '/api/login', { body: { username: 'boss2', password: 'second-password-2' } })).status, 200);
+  for (let i = 0; i < 5; i++) await call('POST', '/api/account/password', { cookie: phoneNew, body: { current: 'nope', next: 'third-password-3' } });
+  assert.strictEqual((await call('POST', '/api/account/password', { cookie: phoneNew, body: { current: 'second-password-2', next: 'third-password-3' } })).status, 429);
+});
+
+test('/api/me tells an admin when the default password is still used; staff never see it', async () => {
+  db.prepare("INSERT INTO users (name, role, username, secret_hash, created_at) VALUES ('Keshav','admin','keshav',?,?)").run(hashSecret('Keshav'), Date.now());
+  const k = await login({ username: 'Keshav', password: 'Keshav' });
+  assert.strictEqual((await call('GET', '/api/me', { cookie: k })).json.defaultPassword, true);
+  assert.strictEqual((await call('GET', '/api/me', { cookie: admin })).json.defaultPassword, false);
+  assert.strictEqual((await call('GET', '/api/me', { cookie: ram })).json.defaultPassword, undefined);
+});

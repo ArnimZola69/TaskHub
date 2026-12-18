@@ -111,7 +111,59 @@ const Kaam = (() => {
     });
   }
 
+  // Pop-up form. fields: [{ name, label, type: text|password|pin|select|toggle,
+  // value, options: [{ value, label }], placeholder, maxlength, hint }].
+  // submit(values) may throw: the error is shown inside the box and it stays open.
+  // Resolves true when submit succeeded, false when cancelled.
+  function form({ icon = '', title, fields, ok = '✅ Save', cancel = '❌ Cancel', submit }) {
+    return new Promise((resolve) => {
+      const inputs = {};
+      const rows = fields.map((f) => {
+        let input;
+        if (f.type === 'select') {
+          input = el('select', { name: f.name }, ...f.options.map((o) => el('option', { value: o.value }, o.label)));
+          input.value = f.value == null ? '' : String(f.value);
+        } else if (f.type === 'toggle') {
+          input = el('input', { type: 'checkbox', name: f.name, class: 'switch' });
+          input.checked = !!f.value;
+          inputs[f.name] = input;
+          return el('label', { class: 'toggle-row' }, el('span', {}, f.label), input);
+        } else {
+          input = el('input', {
+            name: f.name, type: f.type === 'password' ? 'password' : 'text',
+            inputmode: f.type === 'pin' ? 'numeric' : null, maxlength: f.maxlength || 200,
+            placeholder: f.placeholder || '', autocomplete: f.type === 'password' ? (f.autocomplete || 'current-password') : 'off',
+          });
+          input.value = f.value == null ? '' : String(f.value);
+        }
+        inputs[f.name] = input;
+        return el('label', { class: 'field' }, f.label, input, f.hint ? el('span', { class: 'hint' }, f.hint) : null);
+      });
+      const msg = el('p', { class: 'msg bad', role: 'alert' });
+      const okBtn = el('button', { type: 'submit', class: 'btn big primary' }, ok);
+      const close = (v) => { box.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+      const onKey = (e) => { if (e.key === 'Escape') close(false); };
+      const formEl = el('form', { class: 'form', novalidate: true, onsubmit: async (ev) => {
+        ev.preventDefault();
+        const values = {};
+        for (const [k, i] of Object.entries(inputs)) values[k] = i.type === 'checkbox' ? i.checked : i.value.trim();
+        okBtn.disabled = true; msg.textContent = '';
+        try { await submit(values); close(true); }
+        catch (e) { msg.textContent = '❌ ' + e.message; okBtn.disabled = false; }
+      } }, ...rows, msg,
+        el('div', { class: 'row' }, okBtn, el('button', { type: 'button', class: 'btn big', onclick: () => close(false) }, cancel)));
+      const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', onclick: (e) => { if (e.target === box) close(false); } },
+        el('div', { class: 'modal-box wide' },
+          icon ? el('div', { class: 'modal-icon' }, icon) : null,
+          el('p', { class: 'modal-q' }, title), formEl));
+      document.body.append(box);
+      document.addEventListener('keydown', onKey);
+      const first = formEl.querySelector('input:not([type=checkbox]), select');
+      if (first) first.focus();
+    });
+  }
+
   async function logout() { try { await api('POST', '/api/logout'); } finally { location.href = '/'; } }
 
-  return { api, dueState, ORDER, dueText, el, speak, enablePush, pushEnabled, logout, toast, modal };
+  return { api, dueState, ORDER, dueText, el, speak, enablePush, pushEnabled, logout, toast, modal, form };
 })();

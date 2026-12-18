@@ -1,7 +1,7 @@
 # Security Audit
 
-**Last full audit:** 2026-12-18 (Session 005, default admin Keshav). Previous: 2026-12-18 (Session 004), 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
-**How:** every endpoint read line by line + `npm test` (25 automated security tests in
+**Last full audit:** 2026-12-18 (Session 006, settings, password change, groups). Previous: 2026-12-18 (Session 005), 2026-12-18 (Session 004), 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
+**How:** every endpoint read line by line + `npm test` (28 automated security tests in
 `test/security.test.js` and `test/default-admin.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
 
 ## Protections on every request
@@ -17,16 +17,16 @@
 | Static files | Only files that exist in `public/` at start-up can be served; no `../` tricks | `server/index.js` |
 | Errors | Users only see short messages, never code details | `server/index.js` |
 
-## Endpoint table (all 16 endpoints)
+## Endpoint table (all 20 endpoints)
 | # | Endpoint | Who | Checks | Result |
 |---|---|---|---|---|
 | 1 | `GET /api/login-staff` | public | Returns only id, first name, colour of active staff. Needed for the tap-your-name login. | OK (see risk R1) |
 | 2 | `POST /api/login` | public | CSRF, 2 KB limit, input checks, lockout, same error for unknown user and wrong password, constant-time compare | OK (see risk R2) |
 | 3 | `POST /api/logout` | public | CSRF; deletes session on server | OK |
-| 4 | `GET /api/me` | user | Returns own id, name, role, colour only | OK |
-| 5 | `GET /api/staff` | admin | No PIN hashes returned | OK |
-| 6 | `POST /api/staff` | admin | CSRF, name 1–40, PIN 4–6 digits, hashed | OK |
-| 7 | `PATCH /api/staff/:id` | admin | CSRF, staff-only target (cannot edit admins), new PIN or "off" logs staff out everywhere and removes their push devices | OK |
+| 4 | `GET /api/me` | user | Returns own id, name, role, colour. Admins also get their username and `defaultPassword` yes/no (never the password or hash). | OK |
+| 5 | `GET /api/staff` | admin | Staff list + groups. No PIN hashes returned | OK |
+| 6 | `POST /api/staff` | admin | CSRF, name 1–40, PIN 4–6 digits, hashed, group must exist | OK |
+| 7 | `PATCH /api/staff/:id` | admin | CSRF, staff-only target (cannot edit admins), group must exist or be empty, new PIN or "off" logs staff out everywhere and removes their push devices | OK |
 | 8 | `GET /api/tasks` | user | Staff get only their own tasks, without the English owner text; limit 300/1000 rows | OK |
 | 9 | `POST /api/tasks` | admin | CSRF, text 1–500, icon from fixed list, due date within sane range, staff must be active | OK |
 | 10 | `PATCH /api/tasks/:id` | user | Staff: own task only, may only send `status` = doing/done. Admin: each field checked; column names fixed in code | OK |
@@ -35,8 +35,18 @@
 | 13 | `GET /api/tasks/:id/audio` | user | Own task only (404 otherwise), stored type + `nosniff`, `no-store` cache | OK |
 | 14 | `POST /api/translate` | admin | CSRF, 500 chars, 30/min per admin (limits AI cost) | OK (see risk R4) |
 | 15 | `GET /api/push/key` | user | Public VAPID key only (private key never leaves server) | OK |
+| 17 | `POST /api/account/password` | admin | CSRF, 2 KB, must give the **current** password (wrong → 403, 5 wrong → locked 15 min), new password min 10 and different, scrypt-hashed. Logs out every other device of that admin; this device gets a fresh session. | OK |
+| 18 | `POST /api/groups` | admin | CSRF, name 1–30, no duplicate names (any case), max 50 groups | OK |
+| 19 | `PATCH /api/groups/:id` | admin | CSRF, rename only, no duplicate names, 404 if missing | OK |
+| 20 | `DELETE /api/groups/:id` | admin | CSRF; staff in the group are kept and become "no group" (database `ON DELETE SET NULL`) | OK |
 | 16 | `POST /api/push/subscribe` | user | CSRF, 4 KB, only https endpoints of real push services (Google, Mozilla, Apple, Microsoft), key format check, max 5 devices/person | OK |
 
+
+## Session 006 check (settings, password, groups)
+- Owner asked for in-app settings, password change and staff groups/sections. 4 new admin-only endpoints (17–20); all 20 endpoints re-checked; 3 new test groups (28 tests total), including the automatic "staff gets 403 / no login gets 401" check on every new endpoint.
+- New database table `groups` + `users.group_id` (migration v2, tested on an existing v1 database).
+- Pop-up forms show typed text with `textContent` only. Wrong current password answers 403 (not 401) so the page does not log out.
+- R9 can now be fixed in the app: ⚙️ Settings → 🔑 Password badlo. Settings shows a red warning while the password is still Keshav.
 
 ## Session 005 check (default admin — owner's request)
 - **Owner asked** for a fixed admin login `Keshav` / `Keshav`. Done in `server/setup.js`: created only when **no** admin exists; never re-created or reset after; server window warns while the default password is still in use.
@@ -67,5 +77,5 @@
 - **R4 — AI translation sends task text to Anthropic** (only if `ANTHROPIC_API_KEY` is set). Off by default. Don't put private customer data in task text if it's on.
 - **R5 — HTTPS is not built in.** (The double-click start files run plain http for easy local use.) Must run behind an HTTPS proxy (e.g. Caddy) for real use; push notifications and the microphone only work on HTTPS. Don't set `COOKIE_SECURE=0` in real use.
 - **R6 — `TRUST_PROXY=1`** must only be set when the app is behind a proxy; otherwise people could fake their IP to dodge the login lock.
-- **R9 — Known default admin password (owner's choice).** `Keshav` / `Keshav` is written in the code on GitHub and is short. Anyone who can open the app and knows or guesses it gets full admin. Lockout slows guessing, but this password is easy to guess. **Change it** with `npm run create-admin -- keshav` (min 10 characters), especially before the app is reachable from outside your Wi-Fi.
+- **R9 — Known default admin password (owner's choice).** `Keshav` / `Keshav` is written in the code on GitHub and is short. Anyone who can open the app and knows or guesses it gets full admin. Lockout slows guessing, but this password is easy to guess. **Change it** in ⚙️ Settings → 🔑 Password badlo (or `npm run create-admin -- keshav`), min 10 characters, especially before the app is reachable from outside your Wi-Fi.
 - **R7 — Backups.** `data/` (database + voice notes) is not backed up by the app. Copy it daily.

@@ -56,6 +56,15 @@ const MIGRATIONS = [
      created_at INTEGER NOT NULL
    );
    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  // v2: staff groups / sections (e.g. Kitchen, Delivery). Deleting a group
+  // leaves its staff without a group (they are never deleted).
+  `CREATE TABLE groups (
+     id INTEGER PRIMARY KEY,
+     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     color TEXT NOT NULL,
+     created_at INTEGER NOT NULL
+   );
+   ALTER TABLE users ADD COLUMN group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL;`,
   // Add new migrations at the END of this list. Never edit an old one.
 ];
 

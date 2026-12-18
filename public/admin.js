@@ -1,6 +1,6 @@
 'use strict';
 (async () => {
-  const { api, el, dueState, ORDER, dueText, toast, modal } = Kaam;
+  const { api, el, dueState, ORDER, dueText, toast, modal, form } = Kaam;
   const $ = (id) => document.getElementById(id);
   const me = await api('GET', '/api/me');
   if (me.role !== 'admin') { location.replace('/staff.html'); return; }
@@ -13,59 +13,162 @@
   // ---------- tabs ----------
   function openTab(tab) {
     document.querySelectorAll('.tab').forEach((x) => { x.classList.toggle('on', x.dataset.tab === tab); x.setAttribute('aria-selected', String(x.dataset.tab === tab)); });
-    for (const t of ['new', 'list', 'staff']) $('tab-' + t).hidden = t !== tab;
+    for (const t of ['new', 'list', 'staff', 'settings']) $('tab-' + t).hidden = t !== tab;
     if (tab === 'list') loadTasks();
     if (tab === 'staff') loadStaff();
+    if (tab === 'settings') loadSettings();
     window.scrollTo({ top: 0 });
   }
   document.querySelectorAll('.tab').forEach((b) => b.onclick = () => openTab(b.dataset.tab));
 
-  // ---------- staff ----------
-  let staff = [];
+  // ---------- staff & groups (sections) ----------
+  let staff = []; let groups = [];
   let pickedStaff = 0;
+  const avatar = (st) => el('span', { class: 'avatar', cssColor: st.color }, st.name.charAt(0).toUpperCase());
+  const groupOptions = () => [{ value: '', label: '— Koi group nahi —' }, ...groups.map((g) => ({ value: g.id, label: g.name }))];
+  // Groups in name order, then "no group". Only sections that have someone (or all groups when wanted).
+  function sections(list, { showEmpty = false } = {}) {
+    const out = groups.map((g) => ({ group: g, people: list.filter((x) => x.groupId === g.id) }));
+    out.push({ group: null, people: list.filter((x) => !x.groupId) });
+    return out.filter((sct) => sct.people.length || (showEmpty && sct.group));
+  }
+
   async function loadStaff() {
-    staff = await api('GET', '/api/staff');
-    const active = staff.filter((s) => s.active);
-    // step 1 picker
-    $('staff-choice').replaceChildren(...active.map((s) => el('button', {
-      type: 'button', class: 'name-btn' + (s.id === pickedStaff ? ' on' : ''), cssColor: s.color, 'data-id': s.id,
-      onclick: () => { pickedStaff = s.id; loadStaffPicker(); },
-    }, el('span', { class: 'avatar', cssColor: s.color }, s.name.charAt(0).toUpperCase()), s.name)));
-    if (!active.length) $('staff-choice').append(el('button', { type: 'button', class: 'btn', onclick: () => openTab('staff') }, '👥 Pehle staff jodo'));
-    $('ok-1').hidden = !pickedStaff;
-    // filter
-    const f = $('filter-staff'); const cur = f.value;
-    f.replaceChildren(el('option', { value: '' }, '👥 Sab staff'), ...staff.map((s) => el('option', { value: s.id }, s.name)));
-    f.value = cur;
-    // staff list
-    $('staff-table').replaceChildren(...staff.map((s) => el('div', { class: 'staff-row' + (s.active ? '' : ' off') },
-      el('span', { class: 'avatar', cssColor: s.color }, s.name.charAt(0).toUpperCase()),
-      el('span', { class: 'info' }, el('b', {}, s.name), el('br'), el('span', { class: 'muted' }, s.active ? `${s.openTasks} kaam baaki` : '⛔ Band hai')),
-      el('button', { class: 'btn', onclick: async () => {
-        const p = await modal({ icon: '🔑', title: `${s.name} ka naya PIN`, ok: '✅ Badlo', cancel: '❌ Rehne do', input: { inputmode: 'numeric', placeholder: '4-6 number', maxlength: 6 } });
-        if (!p) return;
-        try { await api('PATCH', `/api/staff/${s.id}`, { pin: p }); toast('🔑 PIN badal gaya', 'good'); } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
-      } }, '🔑 PIN'),
-      el('button', { class: s.active ? 'btn danger' : 'btn ok', onclick: async () => {
-        if (s.active && !(await modal({ icon: '⛔', title: `${s.name} ko band karein?`, okClass: 'danger' }))) return;
-        try { await api('PATCH', `/api/staff/${s.id}`, { active: !s.active }); toast(s.active ? '⛔ Band kar diya' : '✅ Chalu kar diya', 'good'); } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
-        loadStaff();
-      } }, s.active ? '⛔ Band' : '✅ Chalu'),
-    )));
+    ({ staff, groups } = await api('GET', '/api/staff'));
+    drawPicker(); drawStaffTab(); drawFilter();
   }
-  function loadStaffPicker() {
-    $('staff-choice').querySelectorAll('.name-btn').forEach((b) => b.classList.toggle('on', Number(b.dataset.id) === pickedStaff));
+
+  // Step 1 of "Naya Kaam": staff under their group headings.
+  function drawPicker() {
+    const active = staff.filter((x) => x.active);
+    const parts = [];
+    for (const { group, people } of sections(active)) {
+      if (groups.length) parts.push(el('div', { class: 'picker-head' }, el('span', { class: 'dot', cssColor: group ? group.color : '#6b7394' }), group ? group.name : 'Bina group'));
+      parts.push(...people.map((st) => el('button', {
+        type: 'button', class: 'name-btn' + (st.id === pickedStaff ? ' on' : ''), cssColor: st.color,
+        onclick: () => { pickedStaff = st.id; drawPicker(); },
+      }, avatar(st), st.name)));
+    }
+    if (!active.length) parts.push(el('button', { type: 'button', class: 'btn', onclick: () => openTab('staff') }, '👥 Pehle staff jodo'));
+    $('staff-choice').replaceChildren(...parts);
     $('ok-1').hidden = !pickedStaff;
   }
-  $('staff-form').onsubmit = async (ev) => {
-    ev.preventDefault();
-    try {
-      await api('POST', '/api/staff', { name: $('staff-name').value, pin: $('staff-pin').value });
-      toast(`✅ ${$('staff-name').value} jud gaya`, 'good');
-      $('staff-name').value = ''; $('staff-pin').value = '';
-      loadStaff();
-    } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
+
+  function drawStaffTab() {
+    const parts = [];
+    for (const { group, people } of sections(staff, { showEmpty: true })) {
+      parts.push(el('div', { class: 'section' },
+        el('div', { class: 'section-head' },
+          el('span', { class: 'dot', cssColor: group ? group.color : '#6b7394' }),
+          group ? group.name : 'Bina group', el('span', { class: 'count' }, `(${people.length})`),
+          el('span', { class: 'spacer' }),
+          group ? el('button', { class: 'btn', onclick: () => editGroup(group) }, '✏️ Naam') : null,
+          group ? el('button', { class: 'btn danger', 'aria-label': 'Delete group', onclick: () => deleteGroup(group, people.length) }, '🗑️') : null),
+        ...people.map((st) => el('div', { class: 'staff-row' + (st.active ? '' : ' off'), role: 'button', tabindex: '0', onclick: () => editStaff(st), onkeydown: (e) => { if (e.key === 'Enter') editStaff(st); } },
+          avatar(st),
+          el('span', { class: 'info' }, el('b', {}, st.name), el('br'), el('span', { class: 'muted' }, st.active ? `${st.openTasks} kaam baaki` : '⛔ Band hai')),
+          el('span', { class: 'btn' }, '✏️ Edit'))),
+        people.length ? null : el('p', { class: 'muted' }, 'Is group mein abhi koi nahi. Staff ko ✏️ Edit karke yahan daalo.')));
+    }
+    if (!staff.length) parts.push(el('p', { class: 'empty' }, el('b', {}, '👥'), 'Abhi koi staff nahi. ➕ Staff jodo dabao.'));
+    $('staff-sections').replaceChildren(...parts);
+  }
+
+  $('add-staff').onclick = async () => {
+    const done = await form({
+      icon: '👤', title: 'Naya staff', ok: '➕ Jodo',
+      fields: [
+        { name: 'name', label: 'Naam', maxlength: 40, placeholder: 'jaise: Ramesh' },
+        { name: 'pin', label: 'PIN (4-6 number)', type: 'pin', maxlength: 6, hint: 'Staff yahi PIN daal ke login karega' },
+        { name: 'groupId', label: 'Group', type: 'select', options: groupOptions(), value: '' },
+      ],
+      submit: (v) => api('POST', '/api/staff', { name: v.name, pin: v.pin, groupId: v.groupId || null }),
+    });
+    if (done) { toast('✅ Staff jud gaya', 'good'); loadStaff(); }
   };
+
+  async function editStaff(st) {
+    const done = await form({
+      icon: '✏️', title: st.name,
+      fields: [
+        { name: 'name', label: 'Naam', value: st.name, maxlength: 40 },
+        { name: 'groupId', label: 'Group', type: 'select', options: groupOptions(), value: st.groupId || '' },
+        { name: 'pin', label: 'Naya PIN (khaali chhodo to same rahega)', type: 'pin', maxlength: 6, placeholder: '4-6 number' },
+        { name: 'active', label: 'Chalu hai (login kar sakta hai)', type: 'toggle', value: !!st.active },
+      ],
+      submit: async (v) => {
+        const patch = {};
+        if (v.name !== st.name) patch.name = v.name;
+        if (String(v.groupId) !== String(st.groupId || '')) patch.groupId = v.groupId || null;
+        if (v.pin) patch.pin = v.pin;
+        if (v.active !== !!st.active) patch.active = v.active;
+        if (Object.keys(patch).length) await api('PATCH', `/api/staff/${st.id}`, patch);
+      },
+    });
+    if (done) { toast('✅ Save ho gaya', 'good'); loadStaff(); }
+  }
+
+  $('add-group').onclick = async () => {
+    const done = await form({
+      icon: '🗂️', title: 'Naya group', ok: '➕ Banao',
+      fields: [{ name: 'name', label: 'Group ka naam', maxlength: 30, placeholder: 'jaise: Kitchen, Delivery, Safai' }],
+      submit: (v) => api('POST', '/api/groups', { name: v.name }),
+    });
+    if (done) { toast('🗂️ Group ban gaya', 'good'); loadStaff(); }
+  };
+  async function editGroup(g) {
+    const done = await form({
+      icon: '✏️', title: 'Group ka naam',
+      fields: [{ name: 'name', label: 'Naam', value: g.name, maxlength: 30 }],
+      submit: (v) => api('PATCH', `/api/groups/${g.id}`, { name: v.name }),
+    });
+    if (done) { toast('✅ Naam badal gaya', 'good'); loadStaff(); }
+  }
+  async function deleteGroup(g, n) {
+    if (!(await modal({ icon: '🗑️', title: `"${g.name}" group delete karein?${n ? ` ${n} staff "Bina group" mein chale jayenge.` : ''}`, okClass: 'danger' }))) return;
+    try { await api('DELETE', `/api/groups/${g.id}`); toast('🗑️ Group delete ho gaya', 'good'); } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
+    loadStaff();
+  }
+
+  // Task-list filter: a whole group or one person.
+  function drawFilter() {
+    const f = $('filter-staff'); const cur = f.value;
+    f.replaceChildren(el('option', { value: '' }, '👥 Sab staff'),
+      groups.length ? el('optgroup', { label: 'Group' }, ...groups.map((g) => el('option', { value: `g:${g.id}` }, `🗂️ ${g.name}`))) : null,
+      el('optgroup', { label: 'Staff' }, ...staff.map((st) => el('option', { value: `s:${st.id}` }, st.name))));
+    f.value = [...f.options].some((o) => o.value === cur) ? cur : '';
+  }
+
+  // ---------- settings ----------
+  let me2 = me;
+  async function loadSettings() {
+    me2 = await api('GET', '/api/me');
+    $('my-username').textContent = me2.username || me2.name;
+    $('default-warn').hidden = !me2.defaultPassword;
+    $('settings-dot').hidden = !me2.defaultPassword;
+    $('push-state').textContent = Kaam.pushEnabled() ? '✅ Is device par chalu hai' : 'Is device par band hai';
+    $('push-on').hidden = Kaam.pushEnabled();
+  }
+  $('change-pass').onclick = async () => {
+    const done = await form({
+      icon: '🔑', title: 'Password badlo', ok: '✅ Badlo',
+      fields: [
+        { name: 'current', label: 'Abhi wala password', type: 'password' },
+        { name: 'next', label: 'Naya password', type: 'password', autocomplete: 'new-password', hint: 'Kam se kam 10 akshar' },
+        { name: 'again', label: 'Naya password dobara', type: 'password', autocomplete: 'new-password' },
+      ],
+      submit: async (v) => {
+        if (v.next.length < 10) throw new Error('Naya password kam se kam 10 akshar ka ho');
+        if (v.next !== v.again) throw new Error('Dono naye password alag hain');
+        try { await api('POST', '/api/account/password', { current: v.current, next: v.next }); }
+        catch (e) { throw new Error(e.message === 'Wrong current password' ? 'Abhi wala password galat hai' : e.message); }
+      },
+    });
+    if (done) { toast('🔑 Password badal gaya. Baaki devices se logout ho gaye.', 'good'); loadSettings(); }
+  };
+  $('push-on').onclick = async () => { try { await Kaam.enablePush(); toast('🔔 Alert chalu ho gaya', 'good'); bell.hidden = true; } catch (e) { toast('⚠️ ' + e.message, 'bad'); } loadSettings(); };
+  $('goto-staff').onclick = () => openTab('staff');
+  $('logout2').onclick = $('logout').onclick;
 
   // ---------- new task ----------
   const ICONS = ['🧹', '🧽', '🍳', '🚚', '🛒', '📞', '💰', '🔧', '📦', '🧺', '🪴', '🗑️', '🚗', '📋'];
@@ -194,8 +297,9 @@
     const all = data.tasks.map((t) => ({ t, s: dueState(t, now, data.soonMs) }));
     const lateCount = all.filter((x) => x.s.cls === 'late').length;
     $('late-badge').hidden = !lateCount; $('late-badge').textContent = lateCount;
-    const fid = Number($('filter-staff').value || 0);
-    const mine = all.filter((x) => !fid || x.t.staffId === fid);
+    const [kind, fidRaw] = ($('filter-staff').value || ':').split(':');
+    const fid = Number(fidRaw || 0);
+    const mine = all.filter((x) => !fid || (kind === 'g' ? x.t.groupId === fid : x.t.staffId === fid));
     const c = (k) => mine.filter((x) => x.s.cls === k).length;
     const chip = (key, label) => el('button', {
       class: `chip ${key}${filter === key ? ' on' : ''}`, 'aria-pressed': String(filter === key),
@@ -229,5 +333,6 @@
 
   await loadStaff();
   loadTasks();
+  if (me.role === 'admin') api('GET', '/api/me').then((m) => { $('settings-dot').hidden = !m.defaultPassword; }).catch(() => {});
   setInterval(() => { if (!playingAudio) loadTasks(); }, 30e3);
 })();
