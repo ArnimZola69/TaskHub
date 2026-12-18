@@ -43,6 +43,10 @@ Tabs are at the bottom on phones (easy to reach with a thumb) and at the top on 
 4. The browser shows the Admin login: username **Keshav**, password **Keshav**. Done.
 5. Keep the black window open while using the app. Next time just double-click the start file again.
 
+**Where your data lives:** the start files keep your password, staff, groups, tasks and voice notes in one fixed folder, **`KaamData`** in your user folder (Windows: `C:\Users\<you>\KaamData`, Mac: `/Users/<you>/KaamData`). The black window shows the exact path. Downloading a newer version of the app never touches it, so you never lose anything when updating. The first time, if the app folder still has an old `data` folder, it is copied to `KaamData` automatically. **Back up `KaamData`** now and then (copy it to a USB stick or cloud drive).
+
+**Updating to a newer version:** download the new ZIP, unzip it anywhere, double-click its start file. Your data is picked up from `KaamData`.
+
 Phones/tablets on the **same Wi-Fi** can open the "Same Wi-Fi" address shown in the black window (for example `http://192.168.1.5:3000`). Notifications and voice recording need HTTPS (below).
 
 ## Setup (manual)
@@ -78,7 +82,7 @@ On Android Chrome they work straight away.
 | Name | Default | Meaning |
 |---|---|---|
 | `PORT` | 3000 | Port |
-| `DATA_DIR` | `./data` | Database + voice notes. **Back this folder up.** |
+| `DATA_DIR` | `./data` (start files: `KaamData` in your user folder) | Database + voice notes. **Back this folder up.** |
 | `TRUST_PROXY` | off | Set `1` only behind an HTTPS proxy |
 | `COOKIE_SECURE` | on | Set `0` only for testing on plain http |
 | `ANTHROPIC_API_KEY` | none | Optional. Turns on better AI Hinglish (via Claude). Without it, built-in word rules are used (free, offline). Task text is sent to Anthropic when on. |

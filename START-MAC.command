@@ -28,6 +28,16 @@ if [ ! -d node_modules ]; then
   fi
 fi
 
+# Keep all data (password, staff, tasks, voice notes) in ONE fixed folder
+# outside the app folder, so a new download keeps everything.
+export DATA_DIR="${DATA_DIR:-$HOME/KaamData}"
+if [ ! -f "$DATA_DIR/kaam.db" ] && [ -f data/kaam.db ]; then
+  echo ""
+  echo "  Purana data KaamData folder mein copy ho raha hai... / Copying existing data..."
+  mkdir -p "$DATA_DIR" && cp -R data/. "$DATA_DIR/"
+fi
+mkdir -p "$DATA_DIR"
+
 # Plain http on this computer / shop Wi-Fi (see README for HTTPS).
 export COOKIE_SECURE=0
 ( sleep 4; open "http://localhost:3000" 2>/dev/null ) &

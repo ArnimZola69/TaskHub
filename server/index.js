@@ -8,6 +8,7 @@ const auth = require('./auth');
 const push = require('./push');
 const { handleApi, json } = require('./api');
 const setup = require('./setup');
+const { DATA_DIR } = require('./db');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -66,6 +67,7 @@ if (require.main === module) {
     // Addresses other phones/tablets on the same Wi-Fi can open.
     for (const list of Object.values(require('node:os').networkInterfaces()))
       for (const a of list || []) if (a.family === 'IPv4' && !a.internal) console.log(`    Same Wi-Fi:      http://${a.address}:${port}`);
+    console.log(`\n  Data folder (password, staff, tasks): ${DATA_DIR}`);
     console.log('\n  Is window ko band mat karo (closing this window stops the app).\n');
   });
 }

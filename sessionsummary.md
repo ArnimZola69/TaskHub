@@ -3,6 +3,14 @@
 Newest session on **top**. Every agent must read the **last 15** before starting
 (`npm run summaries`). Format is in `BUILD_MANUAL.md` step 6.
 
+## Session 008 — 2026-12-19 — Keep data in one fixed folder
+**Asked:** Owner's changed password went back to Keshav after downloading a new version. Owner approved keeping data in one fixed place.
+**Done:** Cause: `data/` lived inside each downloaded app folder. Start files now set `DATA_DIR` to `KaamData` in the user's home folder (copying an old `data` folder there once). Server prints the data path at start. README update/backup notes.
+**Files:** see `reports/2026-12-19-session-008-fixed-data-folder.md`
+**Tests / audit:** `npm test` 28/28; `npm audit` 0; Mac start file tested for copy + reuse; no endpoint change.
+**Open problems / next steps:** Windows .bat still untested on real Windows. HTTPS hosting, real-phone test pending. No automatic backup.
+**Notes for next agent:** Never put user data inside the app folder for the double-click flow. `DATA_DIR` env still overrides everything (tests rely on it). Owner updates by downloading the ZIP — keep that path working.
+
 ## Session 007 — 2026-12-19 — Professional UI + theme options
 **Asked:** Owner found the UI bubbly/kiddish and emoji-heavy; wanted a professional, sharper look, a few emojis only for tasks, and theme options (not the blue look).
 **Done:** CSS rewritten flat and sharp; 5 themes (Graphite default, Paper, Onyx Amber, Plum, Sand) chosen in Settings, saved per device via `public/theme.js` + localStorage. Decorative emojis replaced by a small line-icon set (`Kaam.ic`, `<i data-ic>` placeholders). Task pictures kept. Screens only.

@@ -43,6 +43,16 @@ if not exist node_modules (
   )
 )
 
+REM Keep all data (password, staff, tasks, voice notes) in ONE fixed folder
+REM outside the app folder, so a new download keeps everything.
+if not defined DATA_DIR set "DATA_DIR=%USERPROFILE%\KaamData"
+if not exist "%DATA_DIR%\kaam.db" if exist "data\kaam.db" (
+  echo.
+  echo  Purana data KaamData folder mein copy ho raha hai... / Copying existing data...
+  xcopy "data" "%DATA_DIR%" /E /I /Y /Q >nul
+)
+if not exist "%DATA_DIR%" mkdir "%DATA_DIR%"
+
 REM Plain http on this computer / shop Wi-Fi (see README for HTTPS).
 set COOKIE_SECURE=0
 start "" cmd /c "timeout /t 4 >nul & start http://localhost:3000"

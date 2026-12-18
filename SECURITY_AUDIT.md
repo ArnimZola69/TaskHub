@@ -1,6 +1,6 @@
 # Security Audit
 
-**Last full audit:** 2026-12-19 (Session 007, professional UI + themes). Previous: 2026-12-18 (Session 006), 2026-12-18 (Session 005), 2026-12-18 (Session 004), 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
+**Last full audit:** 2026-12-19 (Session 008, fixed data folder). Previous: 2026-12-19 (Session 007), 2026-12-18 (Session 006), 2026-12-18 (Session 005), 2026-12-18 (Session 004), 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
 **How:** every endpoint read line by line + `npm test` (28 automated security tests in
 `test/security.test.js` and `test/default-admin.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
 
@@ -41,6 +41,11 @@
 | 20 | `DELETE /api/groups/:id` | admin | CSRF; staff in the group are kept and become "no group" (database `ON DELETE SET NULL`) | OK |
 | 16 | `POST /api/push/subscribe` | user | CSRF, 4 KB, only https endpoints of real push services (Google, Mozilla, Apple, Microsoft), key format check, max 5 devices/person | OK |
 
+
+## Session 008 check (start files: fixed data folder)
+- No endpoint or app-logic change; all 20 endpoints unchanged. Server prints the data folder path at start.
+- Start files now keep data in `KaamData` in the user's own folder (only that user can read it by default on Windows/Mac). Old `data` is **copied**, not moved, so nothing is lost if the copy fails.
+- Updating the app no longer resets the admin to Keshav/Keshav (fixes the owner's report).
 
 ## Session 007 check (screens only)
 - No endpoint or server change; all 20 endpoints re-checked: unchanged.
@@ -83,4 +88,4 @@
 - **R5 — HTTPS is not built in.** (The double-click start files run plain http for easy local use.) Must run behind an HTTPS proxy (e.g. Caddy) for real use; push notifications and the microphone only work on HTTPS. Don't set `COOKIE_SECURE=0` in real use.
 - **R6 — `TRUST_PROXY=1`** must only be set when the app is behind a proxy; otherwise people could fake their IP to dodge the login lock.
 - **R9 — Known default admin password (owner's choice).** `Keshav` / `Keshav` is written in the code on GitHub and is short. Anyone who can open the app and knows or guesses it gets full admin. Lockout slows guessing, but this password is easy to guess. **Change it** in ⚙️ Settings → 🔑 Password badlo (or `npm run create-admin -- keshav`), min 10 characters, especially before the app is reachable from outside your Wi-Fi.
-- **R7 — Backups.** `data/` (database + voice notes) is not backed up by the app. Copy it daily.
+- **R7 — Backups.** `KaamData` (or `data/` when started with `npm start`) holds the database + voice notes and is not backed up by the app. Copy it regularly.
