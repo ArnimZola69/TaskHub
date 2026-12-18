@@ -8,14 +8,24 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
-<title>Kaam Admin</title>
+<title>TaskHub Admin</title>
 </head>
 <body class="has-tabbar">
 <header class="top">
-  <div class="brand-mini"><span class="mark"><i data-ic="check"></i></span><span>Kaam</span><span class="muted">Admin</span></div>
+  <button id="side-toggle" class="btn icon ghost" aria-label="Groups panel" title="Groups dikhao / chhupao" aria-controls="sidebar" aria-expanded="true"><i data-ic="sidebar"></i></button>
+  <div class="brand-mini"><span class="mark"><i data-ic="logo" class="logo"></i></span><span>TaskHub</span><span class="muted">Admin</span></div>
   <button id="bell" class="btn icon" aria-label="Notifications on" title="Notifications on" hidden><i data-ic="bell"></i></button>
   <button id="logout" class="btn icon" aria-label="Logout" title="Logout"><i data-ic="logout"></i></button>
 </header>
+<div class="shell">
+<aside id="sidebar" class="sidebar" aria-label="Groups">
+  <div class="side-head"><span>Groups</span><button id="side-close" class="btn icon ghost side-close" aria-label="Close groups panel"><i data-ic="x"></i></button></div>
+  <nav id="group-nav" class="group-nav"></nav>
+  <button id="side-add-group" class="btn side-add"><i data-ic="plus"></i>Naya group</button>
+</aside>
+<div id="side-backdrop" class="side-backdrop" hidden></div>
+<div class="content">
+<div id="scope" class="scope" hidden><span class="dot"></span><span id="scope-name"></span><button id="scope-clear" class="btn ghost">Sab groups dikhao</button></div>
 <nav class="tabbar" role="tablist">
   <button data-tab="new" class="tab on" role="tab"><i data-ic="plus"></i>Naya Kaam</button>
   <button data-tab="list" class="tab" role="tab"><i data-ic="list"></i>Sab Kaam<b id="late-badge" class="badge" hidden></b></button>
@@ -114,6 +124,8 @@
     </div>
   </section>
 </main>
+</div>
+</div>
 <script src="/common.js"></script>
 <script src="/admin.js"></script>
 </body>

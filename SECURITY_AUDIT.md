@@ -1,7 +1,7 @@
 # Security Audit
 
-**Last full audit:** 2026-12-19 (Session 008, fixed data folder). Previous: 2026-12-19 (Session 007), 2026-12-18 (Session 006), 2026-12-18 (Session 005), 2026-12-18 (Session 004), 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
-**How:** every endpoint read line by line + `npm test` (28 automated security tests in
+**Last full audit:** 2026-12-19 (Session 009, TaskHub name, groups panel, logo). Previous: 2026-12-19 (Session 008), 2026-12-19 (Session 007), 2026-12-18 (Session 006), 2026-12-18 (Session 005), 2026-12-18 (Session 004), 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
+**How:** every endpoint read line by line + `npm test` (29 automated security tests in
 `test/security.test.js` and `test/default-admin.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
 
 ## Protections on every request
@@ -37,10 +37,15 @@
 | 15 | `GET /api/push/key` | user | Public VAPID key only (private key never leaves server) | OK |
 | 17 | `POST /api/account/password` | admin | CSRF, 2 KB, must give the **current** password (wrong → 403, 5 wrong → locked 15 min), new password min 10 and different, scrypt-hashed. Logs out every other device of that admin; this device gets a fresh session. | OK |
 | 18 | `POST /api/groups` | admin | CSRF, name 1–30, no duplicate names (any case), max 50 groups | OK |
-| 19 | `PATCH /api/groups/:id` | admin | CSRF, rename only, no duplicate names, 404 if missing | OK |
+| 19 | `PATCH /api/groups/:id` | admin | CSRF; rename (no duplicate names) and/or `move: up/down` (fixed values only; order rewritten inside a transaction); 404 if missing; empty body 400 | OK |
 | 20 | `DELETE /api/groups/:id` | admin | CSRF; staff in the group are kept and become "no group" (database `ON DELETE SET NULL`) | OK |
 | 16 | `POST /api/push/subscribe` | user | CSRF, 4 KB, only https endpoints of real push services (Google, Mozilla, Apple, Microsoft), key format check, max 5 devices/person | OK |
 
+
+## Session 009 check (TaskHub name, groups panel, logo)
+- Endpoint 19 extended with `move` (only `up`/`down` allowed); new test covers order, no-op at the top, bad values, staff 403. Migration v3 adds `groups.position`. All 20 endpoints re-checked.
+- Renamed to TaskHub on screens only. Internal names (`kaam_sid` cookie, `X-Kaam` header) kept on purpose so nobody is logged out and the CSRF check is unchanged.
+- Panel open/closed state stored in local storage (no personal data). CSP unchanged.
 
 ## Session 008 check (start files: fixed data folder)
 - No endpoint or app-logic change; all 20 endpoints unchanged. Server prints the data folder path at start.

@@ -1,4 +1,4 @@
-# Kaam — simple task app for staff
+# TaskHub — simple task app for staff
 
 Give tasks to staff who can't read much. Staff see a **big picture**, **short
 Hinglish text**, a **colour** for how urgent it is, and can **hear** the task
@@ -24,6 +24,8 @@ Clean, professional look with 5 themes (Graphite, Paper, Onyx Amber, Plum, Sand)
 
 ## What the owner (admin) does
 Tabs are at the bottom on phones (easy to reach with a thumb) and at the top on tablets. Every action shows a short message at the top; questions open a big Haan / Nahi box.
+
+**Groups panel (left):** the button left of the TaskHub logo shows/hides it (on phones it slides in). Groups are listed in your own order (1, 2, 3 …) with the number of staff and a red count of late tasks. Tap a group to see only its tasks and staff everywhere; "Sab groups" shows everyone. Change the order with the ↑ ↓ buttons in the 👥 Staff tab.
 
 1. **👥 Staff** tab: **➕ Staff jodo** (name, PIN, group) and **🗂️ Naya group** (e.g. Kitchen, Delivery). Staff are shown in sections by group. Tap a person → pop-up to change name, group, PIN, or switch them off. Groups can be renamed or deleted (their staff move to "Bina group").
 2. **➕ Naya Kaam** tab: pick the person (listed under their group) → type the task in English →
@@ -94,6 +96,7 @@ On Android Chrome they work straight away.
 | `server/index.js` | Web server, security headers, serves `public/` |
 | `server/api.js` | **All** API endpoints (20) |
 | `server/setup.js` | Creates the default admin (Keshav) on the first start |
+| `public/icon.svg` | TaskHub logo (a check linked to four team members) |
 | `server/auth.js` | Login, PIN/password hashing, sessions, lockout |
 | `server/security.js` | Input checks, size limits, CSRF, rate limiter |
 | `server/db.js` | SQLite database + migrations |

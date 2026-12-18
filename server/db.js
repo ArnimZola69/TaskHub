@@ -65,6 +65,9 @@ const MIGRATIONS = [
      created_at INTEGER NOT NULL
    );
    ALTER TABLE users ADD COLUMN group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL;`,
+  // v3: owner-controlled order of groups (shown in this order everywhere).
+  `ALTER TABLE groups ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+   UPDATE groups SET position = id;`,
   // Add new migrations at the END of this list. Never edit an old one.
 ];
 

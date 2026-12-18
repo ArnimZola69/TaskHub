@@ -63,7 +63,7 @@ function start(port = PORT, host = HOST) {
 if (require.main === module) {
   start().then((s) => {
     const port = s.address().port;
-    console.log(`\n  Kaam app chal raha hai / is running:\n    This computer:  http://localhost:${port}`);
+    console.log(`\n  TaskHub chal raha hai / is running:\n    This computer:  http://localhost:${port}`);
     // Addresses other phones/tablets on the same Wi-Fi can open.
     for (const list of Object.values(require('node:os').networkInterfaces()))
       for (const a of list || []) if (a.family === 'IPv4' && !a.internal) console.log(`    Same Wi-Fi:      http://${a.address}:${port}`);

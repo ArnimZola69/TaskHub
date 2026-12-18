@@ -3,6 +3,14 @@
 Newest session on **top**. Every agent must read the **last 15** before starting
 (`npm run summaries`). Format is in `BUILD_MANUAL.md` step 6.
 
+## Session 009 — 2026-12-19 — TaskHub name, groups panel, logo
+**Asked:** Rename app to TaskHub; groups as a sequential tab on the left near the logo that can be shown/hidden; create a logo.
+**Done:** Visible name TaskHub (titles, header, sign-in, manifest, notifications, README). Left groups panel in admin: toggle next to logo, numbered groups in owner order with staff + late counts; selecting filters task list, staff tab and picker; remembered open/closed on desktop, slide-in on phones. Group order: migration v3 `position` + `move: up/down` on PATCH groups, ↑ ↓ in Staff tab. New hub-style logo (`logo` icon + `public/icon.svg`).
+**Files:** see `reports/2026-12-19-session-009-taskhub-groups-panel-logo.md`
+**Tests / audit:** `npm test` 29/29; `npm audit` 0; 20 endpoints.
+**Open problems / next steps:** Internal names (folder `kaam-app`, cookie `kaam_sid`, header `X-Kaam`, `Kaam` JS object) intentionally unchanged. Staff screen has no groups panel (not needed). HTTPS hosting, real-phone and Windows tests pending.
+**Notes for next agent:** Group filter state is `currentGroup` in `admin.js` (`'all' | 'none' | id`); `sections()` and `renderTasks()` respect it — new admin views should too. Sidebar is `#sidebar`, desktop collapse = `body.side-closed`, phone drawer = `body.side-open`.
+
 ## Session 008 — 2026-12-19 — Keep data in one fixed folder
 **Asked:** Owner's changed password went back to Keshav after downloading a new version. Owner approved keeping data in one fixed place.
 **Done:** Cause: `data/` lived inside each downloaded app folder. Start files now set `DATA_DIR` to `KaamData` in the user's home folder (copying an old `data` folder there once). Server prints the data path at start. README update/backup notes.

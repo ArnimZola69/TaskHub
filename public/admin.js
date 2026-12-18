@@ -26,19 +26,26 @@
 
   // ---------- staff & groups (sections) ----------
   let staff = []; let groups = [];
+  let data = { tasks: [], now: Date.now(), soonMs: 2 * 3600e3 };
   let pickedStaff = 0;
   const avatar = (st) => el('span', { class: 'avatar', cssColor: st.color }, st.name.charAt(0).toUpperCase());
   const groupOptions = () => [{ value: '', label: '— Koi group nahi —' }, ...groups.map((g) => ({ value: g.id, label: g.name }))];
-  // Groups in name order, then "no group". Only sections that have someone (or all groups when wanted).
+  // Group chosen in the left panel: 'all', 'none' (no group) or a group id.
+  let currentGroup = 'all';
+  const inGroup = (gid) => currentGroup === 'all' || (currentGroup === 'none' ? !gid : gid === currentGroup);
+  // Groups in the owner's order, then "no group", limited to the chosen group.
+  // Only sections that have someone (or all groups when wanted).
   function sections(list, { showEmpty = false } = {}) {
     const out = groups.map((g) => ({ group: g, people: list.filter((x) => x.groupId === g.id) }));
     out.push({ group: null, people: list.filter((x) => !x.groupId) });
-    return out.filter((sct) => sct.people.length || (showEmpty && sct.group));
+    return out.filter((sct) => inGroup(sct.group ? sct.group.id : null))
+      .filter((sct) => sct.people.length || (showEmpty && sct.group));
   }
 
   async function loadStaff() {
     ({ staff, groups } = await api('GET', '/api/staff'));
-    drawPicker(); drawStaffTab(); drawFilter();
+    if (currentGroup !== 'all' && currentGroup !== 'none' && !groups.some((g) => g.id === currentGroup)) currentGroup = 'all';
+    drawPicker(); drawStaffTab(); drawFilter(); drawSidebar();
   }
 
   // Step 1 of "Naya Kaam": staff under their group headings.
@@ -65,6 +72,8 @@
           el('span', { class: 'dot', cssColor: group ? group.color : '#6b7394' }),
           group ? group.name : 'Bina group', el('span', { class: 'count' }, `(${people.length})`),
           el('span', { class: 'spacer' }),
+          group ? el('button', { class: 'btn icon', 'aria-label': 'Move up', title: 'Upar', onclick: () => moveGroup(group, 'up') }, ic('up')) : null,
+          group ? el('button', { class: 'btn icon', 'aria-label': 'Move down', title: 'Neeche', onclick: () => moveGroup(group, 'down') }, ic('down')) : null,
           group ? el('button', { class: 'btn', onclick: () => editGroup(group) }, ic('edit'), 'Rename') : null,
           group ? el('button', { class: 'btn icon danger', 'aria-label': 'Delete group', title: 'Delete group', onclick: () => deleteGroup(group, people.length) }, ic('trash')) : null),
         ...people.map((st) => el('div', { class: 'staff-row' + (st.active ? '' : ' off'), role: 'button', tabindex: '0', onclick: () => editStaff(st), onkeydown: (e) => { if (e.key === 'Enter') editStaff(st); } },
@@ -136,10 +145,58 @@
   // Task-list filter: a whole group or one person.
   function drawFilter() {
     const f = $('filter-staff'); const cur = f.value;
+    // Group comes from the left panel; this list picks one person inside it.
     f.replaceChildren(el('option', { value: '' }, 'Sab staff'),
-      groups.length ? el('optgroup', { label: 'Group' }, ...groups.map((g) => el('option', { value: `g:${g.id}` }, `Group: ${g.name}`))) : null,
-      el('optgroup', { label: 'Staff' }, ...staff.map((st) => el('option', { value: `s:${st.id}` }, st.name))));
+      ...staff.filter((st) => inGroup(st.groupId)).map((st) => el('option', { value: `s:${st.id}` }, st.name)));
     f.value = [...f.options].some((o) => o.value === cur) ? cur : '';
+  }
+
+  async function moveGroup(g, dir) {
+    try { await api('PATCH', `/api/groups/${g.id}`, { move: dir }); } catch (e) { toast(e.message, 'bad'); }
+    loadStaff();
+  }
+
+  // ---------- left groups panel ----------
+  const narrow = window.matchMedia('(max-width: 899px)');
+  function setPanel(open) {
+    if (narrow.matches) { document.body.classList.toggle('side-open', open); $('side-backdrop').hidden = !open; }
+    else { document.body.classList.toggle('side-closed', !open); try { localStorage.setItem('kaam_side', open ? 'open' : 'closed'); } catch {} }
+    $('side-toggle').setAttribute('aria-expanded', String(open));
+  }
+  const panelOpen = () => (narrow.matches ? document.body.classList.contains('side-open') : !document.body.classList.contains('side-closed'));
+  $('side-toggle').onclick = () => setPanel(!panelOpen());
+  $('side-close').onclick = () => setPanel(false);
+  $('side-backdrop').onclick = () => setPanel(false);
+  $('side-add-group').onclick = () => $('add-group').onclick();
+  try { if (!narrow.matches && localStorage.getItem('kaam_side') === 'closed') setPanel(false); } catch {}
+  $('side-toggle').setAttribute('aria-expanded', String(panelOpen()));
+
+  function selectGroup(key) {
+    currentGroup = key;
+    $('filter-staff').value = '';
+    drawPicker(); drawStaffTab(); drawFilter(); renderTasks();
+    const g = groups.find((x) => x.id === key);
+    $('scope').hidden = key === 'all';
+    $('scope-name').textContent = key === 'none' ? 'Bina group' : g ? g.name : '';
+    $('scope').querySelector('.dot').style.setProperty('--c', g ? g.color : '#6b7394');
+    if (narrow.matches) setPanel(false);
+  }
+  $('scope-clear').onclick = () => selectGroup('all');
+
+  function drawSidebar() {
+    const tasks = data.tasks || [];
+    const lateIn = (pred) => tasks.filter((t) => pred(t.groupId) && dueState(t, data.now, data.soonMs).cls === 'late').length;
+    const item = (key, lead, name, count, late, color) => el('button', {
+      class: 'side-item' + (currentGroup === key ? ' on' : ''), cssColor: color, 'aria-current': currentGroup === key ? 'true' : null,
+      onclick: () => selectGroup(key),
+    }, el('span', { class: 'idx' }, lead), el('span', { class: 'side-name' }, name),
+      late ? el('span', { class: 'badge', title: 'Late' }, late) : null, el('span', { class: 'side-count' }, count));
+    const ungrouped = staff.filter((st) => !st.groupId).length;
+    $('group-nav').replaceChildren(...[
+      item('all', ic('users'), 'Sab groups', staff.length, lateIn(() => true), null),
+      ...groups.map((g, i) => item(g.id, String(i + 1), g.name, staff.filter((st) => st.groupId === g.id).length, lateIn((gid) => gid === g.id), g.color)),
+      ungrouped || !groups.length ? item('none', '–', 'Bina group', ungrouped, lateIn((gid) => !gid), null) : null,
+      groups.length ? null : el('p', { class: 'muted side-hint' }, 'Abhi koi group nahi. Kitchen, Delivery jaise groups banao.')].filter(Boolean));
   }
 
   // ---------- settings ----------
@@ -284,7 +341,6 @@
   };
 
   // ---------- task list ----------
-  let data = { tasks: [], now: Date.now(), soonMs: 2 * 3600e3 };
   let filter = 'all';
   async function loadTasks() {
     try { data = await api('GET', '/api/tasks'); renderTasks(); } catch {}
@@ -309,9 +365,9 @@
     const all = data.tasks.map((t) => ({ t, s: dueState(t, now, data.soonMs) }));
     const lateCount = all.filter((x) => x.s.cls === 'late').length;
     $('late-badge').hidden = !lateCount; $('late-badge').textContent = lateCount;
-    const [kind, fidRaw] = ($('filter-staff').value || ':').split(':');
-    const fid = Number(fidRaw || 0);
-    const mine = all.filter((x) => !fid || (kind === 'g' ? x.t.groupId === fid : x.t.staffId === fid));
+    drawSidebar();
+    const fid = Number(($('filter-staff').value || ':').split(':')[1] || 0);
+    const mine = all.filter((x) => inGroup(x.t.groupId) && (!fid || x.t.staffId === fid));
     const c = (k) => mine.filter((x) => x.s.cls === k).length;
     const chip = (key, lbl) => el('button', {
       class: `chip ${key}${filter === key ? ' on' : ''}`, 'aria-pressed': String(filter === key),

@@ -1,6 +1,6 @@
 {
-  "name": "Kaam",
-  "short_name": "Kaam",
+  "name": "TaskHub",
+  "short_name": "TaskHub",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0e1013",

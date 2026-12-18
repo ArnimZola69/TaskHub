@@ -3,7 +3,7 @@
 self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch {}
-  event.waitUntil(self.registration.showNotification(d.title || 'Kaam', {
+  event.waitUntil(self.registration.showNotification(d.title || 'TaskHub', {
     body: d.body || '', tag: d.tag, renotify: true, icon: '/icon.svg', badge: '/icon.svg',
     vibrate: [300, 100, 300], data: { url: d.url === '/admin.html' ? '/admin.html' : '/staff.html' },
   }));

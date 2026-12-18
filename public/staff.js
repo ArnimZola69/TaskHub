@@ -92,7 +92,7 @@
       onclick: () => { filter = filter === key ? 'all' : key; stopPlaying(); render(); },
     }, label, key === 'all' ? null : el('span', { class: 'n' }, count(key)));
     $('alert-bar').replaceChildren(chip('all', 'Sab'), chip('late', 'Late'), chip('soon', 'Jaldi'), chip('today', 'Aaj'), chip('later', 'Baad'), chip('done', 'Ho gaya'));
-    document.title = count('late') ? `(${count('late')} Late) Mera Kaam` : 'Mera Kaam';
+    document.title = count('late') ? `(${count('late')} Late) TaskHub` : 'TaskHub';
 
     if (playing) return; // don't rebuild cards while something is playing
     const list = all.filter((x) => filter === 'all' || x.s.cls === filter);

@@ -145,7 +145,8 @@ route('POST', /^\/api\/groups$/, 'admin', async (req, res) => {
   if (db.prepare('SELECT 1 FROM groups WHERE name = ?').get(name)) throw new HttpError(409, 'Group already exists');
   if (db.prepare('SELECT COUNT(*) n FROM groups').get().n >= 50) throw new HttpError(400, 'Max 50 groups');
   const count = db.prepare('SELECT COUNT(*) n FROM groups').get().n;
-  const r = db.prepare('INSERT INTO groups (name, color, created_at) VALUES (?, ?, ?)').run(name, COLORS[(count + 3) % COLORS.length], Date.now());
+  const pos = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM groups').get().p; // new group goes last
+  const r = db.prepare('INSERT INTO groups (name, color, position, created_at) VALUES (?, ?, ?, ?)').run(name, COLORS[(count + 3) % COLORS.length], pos, Date.now());
   events.emit('group.created', { groupId: Number(r.lastInsertRowid) });
   json(res, 201, { id: Number(r.lastInsertRowid) });
 });
@@ -154,10 +155,25 @@ route('PATCH', /^\/api\/groups\/(\d+)$/, 'admin', async (req, res, user, m) => {
   const id = sec.intId(m[1], 'id');
   if (!db.prepare('SELECT 1 FROM groups WHERE id = ?').get(id)) throw new HttpError(404, 'Not found');
   const b = await sec.readJson(req);
-  const name = sec.str(b.name, 'name', 1, 30);
-  const clash = db.prepare('SELECT id FROM groups WHERE name = ?').get(name);
-  if (clash && clash.id !== id) throw new HttpError(409, 'Group already exists');
-  db.prepare('UPDATE groups SET name = ? WHERE id = ?').run(name, id);
+  if (b.name === undefined && b.move === undefined) throw new HttpError(400, 'Nothing to change');
+  if (b.name !== undefined) {
+    const name = sec.str(b.name, 'name', 1, 30);
+    const clash = db.prepare('SELECT id FROM groups WHERE name = ?').get(name);
+    if (clash && clash.id !== id) throw new HttpError(409, 'Group already exists');
+    db.prepare('UPDATE groups SET name = ? WHERE id = ?').run(name, id);
+  }
+  if (b.move !== undefined) {
+    // Move one step up or down in the order: renumber 1..n, then swap with the neighbour.
+    const dir = sec.oneOf(b.move, 'move', ['up', 'down']);
+    const ids = db.prepare('SELECT id FROM groups ORDER BY position, id').all().map((g) => g.id);
+    const i = ids.indexOf(id); const j = dir === 'up' ? i - 1 : i + 1;
+    if (j >= 0 && j < ids.length) {
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      db.exec('BEGIN');
+      try { ids.forEach((gid, k) => db.prepare('UPDATE groups SET position = ? WHERE id = ?').run(k + 1, gid)); db.exec('COMMIT'); }
+      catch (e) { db.exec('ROLLBACK'); throw e; }
+    }
+  }
   json(res, 200, { ok: true });
 });
 
@@ -178,7 +194,7 @@ route('GET', /^\/api\/staff$/, 'admin', (req, res) => {
          (SELECT COUNT(*) FROM tasks t WHERE t.staff_id = u.id AND t.status != 'done') AS openTasks
        FROM users u WHERE u.role = 'staff' ORDER BY u.active DESC, u.name`
     ).all(),
-    groups: db.prepare('SELECT id, name, color FROM groups ORDER BY name').all(),
+    groups: db.prepare('SELECT id, name, color FROM groups ORDER BY position, id').all(),
   });
 });
 

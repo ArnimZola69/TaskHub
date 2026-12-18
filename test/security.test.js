@@ -248,3 +248,17 @@ test('/api/me tells an admin when the default password is still used; staff neve
   assert.strictEqual((await call('GET', '/api/me', { cookie: admin })).json.defaultPassword, false);
   assert.strictEqual((await call('GET', '/api/me', { cookie: ram })).json.defaultPassword, undefined);
 });
+
+test('groups keep the order the owner sets (move up / down)', async () => {
+  const ids = [];
+  for (const name of ['Alpha', 'Beta', 'Gamma']) ids.push((await call('POST', '/api/groups', { cookie: admin, body: { name } })).json.id);
+  const order = async () => (await call('GET', '/api/staff', { cookie: admin })).json.groups.map((g) => g.name).filter((n) => ['Alpha', 'Beta', 'Gamma'].includes(n));
+  assert.deepStrictEqual(await order(), ['Alpha', 'Beta', 'Gamma'], 'new groups go last, in creation order');
+  assert.strictEqual((await call('PATCH', `/api/groups/${ids[2]}`, { cookie: admin, body: { move: 'up' } })).status, 200);
+  assert.deepStrictEqual(await order(), ['Alpha', 'Gamma', 'Beta']);
+  assert.strictEqual((await call('PATCH', `/api/groups/${ids[0]}`, { cookie: admin, body: { move: 'up' } })).status, 200, 'top group moving up is a no-op');
+  assert.deepStrictEqual(await order(), ['Alpha', 'Gamma', 'Beta']);
+  assert.strictEqual((await call('PATCH', `/api/groups/${ids[0]}`, { cookie: admin, body: { move: 'sideways' } })).status, 400);
+  assert.strictEqual((await call('PATCH', `/api/groups/${ids[0]}`, { cookie: admin, body: {} })).status, 400);
+  assert.strictEqual((await call('PATCH', `/api/groups/${ids[0]}`, { cookie: ram, body: { move: 'down' } })).status, 403);
+});

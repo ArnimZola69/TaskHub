@@ -34,6 +34,12 @@ const Kaam = (() => {
     palette: [circ(12, 12, 10), circ(8, 10, 1), circ(12, 7.5, 1), circ(16, 10, 1), 'M12 22a3 3 0 0 1 0-6h2a3 3 0 0 0 3-3'],
     lock: ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'],
     calendar: ['M3 5h18v16H3zM16 3v4M8 3v4M3 10h18'],
+    // TaskHub mark: a central check (the task) linked to four team members (the hub).
+    logo: [circ(12, 12, 5), 'M9.6 12.2l1.7 1.7 3.2-3.5', 'M8.46 8.46L5.8 5.8M15.54 8.46l2.66-2.66M8.46 15.54L5.8 18.2M15.54 15.54l2.66 2.66',
+      circ(4.6, 4.6, 1.7), circ(19.4, 4.6, 1.7), circ(4.6, 19.4, 1.7), circ(19.4, 19.4, 1.7)],
+    sidebar: ['M3 4h18v16H3z', 'M9 4v16'],
+    up: ['M18 15l-6-6-6 6'],
+    down: ['M6 9l6 6 6-6'],
   };
   const SVG = 'http://www.w3.org/2000/svg';
   function ic(name, cls = '') {
