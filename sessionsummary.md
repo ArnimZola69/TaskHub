@@ -3,6 +3,14 @@
 Newest session on **top**. Every agent must read the **last 15** before starting
 (`npm run summaries`). Format is in `BUILD_MANUAL.md` step 6.
 
+## Session 004 — 2026-12-18 — Double-click start files
+**Asked:** Owner couldn't find the terminal / setup code and asked me to get it ready for them.
+**Done:** No owner computer is attached to the session, so added `START-WINDOWS.bat` and `START-MAC.command`: install/check Node.js, `npm install` first time, start app with `COOKIE_SECURE=0`, open browser. Server now prints local + same-Wi-Fi addresses. README "Easiest start" section. `.gitattributes` for line endings.
+**Files:** see `reports/2026-12-18-session-004-double-click-start.md`
+**Tests / audit:** `npm test` 27/27; `npm audit` 0; no endpoint changes; Mac script tested on Linux with stub `open`; Windows .bat not runnable here.
+**Open problems / next steps:** .bat untested on real Windows. Real hosting with HTTPS for staff phones (push + mic) still not set up — needs a server/domain from the owner. Real-phone test still pending.
+**Notes for next agent:** Owner is not technical — give click-by-click steps, avoid terminal where possible. Start files use plain http on purpose (local/private Wi-Fi); keep `npm start` + HTTPS as the real-use path.
+
 ## Session 003 — 2026-12-15 — First-time admin setup page
 **Asked:** Owner asked for the login username/password; none existed (only throwaway test accounts). Owner chose to create the admin from a setup page in the app.
 **Done:** When no admin exists, the server prints a one-time 10-character setup code and the login page shows "Pehli baar setup" (code + username + password twice). New endpoint `POST /api/setup` (first run only, code + lockout + CSRF + transaction); `GET /api/login-staff` now returns `{ staff, setupNeeded }`. `npm run create-admin` stays as the password-reset tool.

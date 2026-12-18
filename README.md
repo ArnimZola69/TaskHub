@@ -33,7 +33,18 @@ Tabs are at the bottom on phones (easy to reach with a thumb) and at the top on 
 3. **📋 Sab Kaam** tab: all tasks, colour-coded, tap a colour chip or pick a person to filter, ⏰ +1 hour, ✅ done, 🗑️ delete.
    Red number on the tab = how many are late. You also get a 🔴 notification when a task goes late.
 
-## Setup
+## Easiest start (no typing)
+1. On GitHub click **Code → Download ZIP** and unzip it.
+2. Double-click the start file:
+   - **Windows:** `START-WINDOWS.bat` (if Windows warns, click **More info → Run anyway**)
+   - **Mac:** `START-MAC.command` (first time: right-click → **Open** → **Open**)
+3. The first time it installs what it needs (Node.js on Windows; on Mac it opens nodejs.org for you to install). Then a black window opens and the app opens in your browser.
+4. In the black window you'll see **FIRST-TIME SETUP** and a code like `SBEDM-BV36S`. Type it into the browser page, choose your admin username and password. Done.
+5. Keep the black window open while using the app. Next time just double-click the start file again.
+
+Phones/tablets on the **same Wi-Fi** can open the "Same Wi-Fi" address shown in the black window (for example `http://192.168.1.5:3000`). Notifications and voice recording need HTTPS (below).
+
+## Setup (manual)
 Needs **Node.js 22.13 or newer**.
 ```sh
 npm install

@@ -1,6 +1,6 @@
 # Security Audit
 
-**Last full audit:** 2026-12-15 (Session 003, first-time admin setup page). Previous: 2026-12-14 (Session 002), 2026-12-09 (Session 001).
+**Last full audit:** 2026-12-18 (Session 004, double-click start files). Previous: 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
 **How:** every endpoint read line by line + `npm test` (27 automated security tests in
 `test/security.test.js` and `test/setup.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
 
@@ -39,6 +39,11 @@
 | 16 | `POST /api/push/subscribe` | user | CSRF, 4 KB, only https endpoints of real push services (Google, Mozilla, Apple, Microsoft), key format check, max 5 devices/person | OK |
 
 
+## Session 004 check (start files)
+- No endpoint changes; all 17 re-checked, unchanged. Server only prints extra lines (local addresses) at start.
+- `START-WINDOWS.bat` / `START-MAC.command` set `COOKIE_SECURE=0` so login works over plain http on the computer and shop Wi-Fi. This is fine for trying it out / a private Wi-Fi, but anyone on that Wi-Fi could read traffic. For real use run behind HTTPS (see R5) and start with `npm start` instead.
+- The Windows file installs Node.js only from the official winget package (`OpenJS.NodeJS.LTS`); the app's parts come from `npm install` using the committed lock file.
+
 ## Session 003 check (first-time setup)
 - New endpoint 17 `POST /api/setup` (owner approved the setup-page approach). Checked against every rule in RULES.md section 3; 7 new tests in `test/setup.test.js`.
 - A wrong setup code returns 403 (not 401) so the login page shows the message instead of reloading.
@@ -55,7 +60,7 @@
 - **R2 — 4-digit PINs are short.** Lockout stops guessing from one device, but an attacker with many devices/IPs could try more. Advice: use 6-digit PINs, keep the app on private network or behind a login proxy.
 - **R3 — Lockout memory resets on restart.** Counters are in memory. Small risk; restarting the app clears them.
 - **R4 — AI translation sends task text to Anthropic** (only if `ANTHROPIC_API_KEY` is set). Off by default. Don't put private customer data in task text if it's on.
-- **R5 — HTTPS is not built in.** Must run behind an HTTPS proxy (e.g. Caddy) for real use; push notifications and the microphone only work on HTTPS. Don't set `COOKIE_SECURE=0` in real use.
+- **R5 — HTTPS is not built in.** (The double-click start files run plain http for easy local use.) Must run behind an HTTPS proxy (e.g. Caddy) for real use; push notifications and the microphone only work on HTTPS. Don't set `COOKIE_SECURE=0` in real use.
 - **R6 — `TRUST_PROXY=1`** must only be set when the app is behind a proxy; otherwise people could fake their IP to dodge the login lock.
 - **R8 — First-time setup window.** Until the admin is created, anyone who can open the app sees the setup form. They still need the code from the server window, which they can't see or guess (5 tries per 15 min). Create the admin right after the first start.
 - **R7 — Backups.** `data/` (database + voice notes) is not backed up by the app. Copy it daily.
