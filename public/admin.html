@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0e1a">
+<meta name="theme-color" content="#0e1013">
+<script src="/theme.js"></script>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
@@ -11,15 +12,15 @@
 </head>
 <body class="has-tabbar">
 <header class="top">
-  <div class="brand-mini"><img src="/icon.svg" alt=""><span>Kaam Admin</span></div>
-  <button id="bell" class="btn round" aria-label="Notifications on" hidden>🔔</button>
-  <button id="logout" class="btn round" aria-label="Logout">🚪</button>
+  <div class="brand-mini"><span class="mark"><i data-ic="check"></i></span><span>Kaam</span><span class="muted">Admin</span></div>
+  <button id="bell" class="btn icon" aria-label="Notifications on" title="Notifications on" hidden><i data-ic="bell"></i></button>
+  <button id="logout" class="btn icon" aria-label="Logout" title="Logout"><i data-ic="logout"></i></button>
 </header>
 <nav class="tabbar" role="tablist">
-  <button data-tab="new" class="tab on" role="tab"><span class="ti">➕</span>Naya Kaam</button>
-  <button data-tab="list" class="tab" role="tab"><span class="ti">📋</span>Sab Kaam<b id="late-badge" class="badge" hidden></b></button>
-  <button data-tab="staff" class="tab" role="tab"><span class="ti">👥</span>Staff</button>
-  <button data-tab="settings" class="tab" role="tab"><span class="ti">⚙️</span>Settings<span id="settings-dot" class="alert-dot" hidden></span></button>
+  <button data-tab="new" class="tab on" role="tab"><i data-ic="plus"></i>Naya Kaam</button>
+  <button data-tab="list" class="tab" role="tab"><i data-ic="list"></i>Sab Kaam<b id="late-badge" class="badge" hidden></b></button>
+  <button data-tab="staff" class="tab" role="tab"><i data-ic="users"></i>Staff</button>
+  <button data-tab="settings" class="tab" role="tab"><i data-ic="settings"></i>Settings<span id="settings-dot" class="alert-dot" hidden></span></button>
 </nav>
 
 <main>
@@ -27,40 +28,40 @@
   <section id="tab-new" class="panel">
     <form id="new-form" class="form">
       <div class="step-card">
-        <div class="step-title"><b>1</b>Kisko dena hai?<span id="ok-1" class="done-mark" hidden>✔</span></div>
+        <div class="step-title"><b>1</b>Kisko dena hai?<span id="ok-1" class="done-mark" hidden><i data-ic="check"></i></span></div>
         <div id="staff-choice" class="name-grid"></div>
       </div>
 
       <div class="step-card">
-        <div class="step-title"><b>2</b>Kya kaam hai?<span id="ok-2" class="done-mark" hidden>✔</span></div>
+        <div class="step-title"><b>2</b>Kya kaam hai?<span id="ok-2" class="done-mark" hidden><i data-ic="check"></i></span></div>
         <textarea id="text-en" maxlength="500" rows="2" placeholder="English mein likho, jaise: Clean the kitchen floor before 5 pm" required></textarea>
-        <button type="button" id="translate" class="btn primary">✨ Simple Hinglish banao</button>
+        <button type="button" id="translate" class="btn"><i data-ic="translate"></i><span>Simple Hinglish banao</span></button>
         <label class="field">Staff ko yeh dikhega (badal sakte ho)
           <textarea id="text-hi" maxlength="500" rows="2" placeholder="Hinglish text yahan aayega"></textarea>
         </label>
-        <span class="muted">Tasveer chuno</span>
+        <span class="muted">Tasveer (staff ke liye)</span>
         <div id="icon-choice" class="icon-grid"></div>
       </div>
 
       <div class="step-card">
-        <div class="step-title"><b>3</b>Kab tak?<span id="ok-3" class="done-mark" hidden>✔</span></div>
+        <div class="step-title"><b>3</b>Kab tak?<span id="ok-3" class="done-mark" hidden><i data-ic="check"></i></span></div>
         <div id="due-quick" class="chip-grid"></div>
         <input type="datetime-local" id="due-at" aria-label="Time">
         <span id="when" class="when"></span>
       </div>
 
       <div class="step-card">
-        <div class="step-title"><b>4</b>Voice note <span class="muted">(zaroori nahi)</span></div>
+        <div class="step-title"><b>4</b>Voice note <span class="muted">(optional)</span></div>
         <div class="rec-row">
-          <button type="button" id="rec" class="btn">🎤 Record</button>
+          <button type="button" id="rec" class="btn"><i data-ic="mic"></i><span>Record</span></button>
           <audio id="rec-preview" controls hidden></audio>
-          <button type="button" id="rec-del" class="btn round danger" aria-label="Delete recording" hidden>🗑️</button>
+          <button type="button" id="rec-del" class="btn icon danger" aria-label="Delete recording" hidden><i data-ic="trash"></i></button>
           <span id="rec-time" class="muted"></span>
         </div>
       </div>
 
       <div class="submit-bar">
-        <button type="submit" class="btn big primary" id="save">🚀 Kaam bhejo</button>
+        <button type="submit" class="btn big primary" id="save"><i data-ic="send"></i><span>Kaam bhejo</span></button>
       </div>
     </form>
   </section>
@@ -68,15 +69,15 @@
   <!-- All tasks -->
   <section id="tab-list" hidden>
     <div id="alert-bar" class="alert-bar" role="toolbar" aria-label="Filter"></div>
-    <div class="toolbar"><select id="filter-staff" aria-label="Staff filter"><option value="">👥 Sab staff</option></select></div>
+    <div class="toolbar"><select id="filter-staff" aria-label="Staff filter"><option value="">Sab staff</option></select></div>
     <div id="task-list" class="cards"></div>
   </section>
 
   <!-- Staff, sorted into groups (sections) -->
   <section id="tab-staff" class="panel" hidden>
     <div class="top-actions">
-      <button class="btn primary" id="add-staff">➕ Staff jodo</button>
-      <button class="btn" id="add-group">🗂️ Naya group</button>
+      <button class="btn primary" id="add-staff"><i data-ic="plus"></i>Staff jodo</button>
+      <button class="btn" id="add-group"><i data-ic="folder"></i>Naya group</button>
     </div>
     <div id="staff-sections"></div>
   </section>
@@ -84,26 +85,31 @@
   <!-- Settings -->
   <section id="tab-settings" class="panel" hidden>
     <div class="form">
-      <div id="default-warn" class="warn-box" hidden>⚠️ Aapka password abhi bhi default (Keshav) hai. Koi bhi andaza laga sakta hai — abhi badlo.</div>
+      <div id="default-warn" class="warn-box" hidden><i data-ic="alert"></i><span>Aapka password abhi bhi default (Keshav) hai. Koi bhi andaza laga sakta hai — abhi badlo.</span></div>
       <div class="step-card">
-        <div class="step-title">👤 Mera account</div>
+        <div class="step-title"><i data-ic="user"></i>Account</div>
         <div class="setting-row"><span class="grow">Username: <b id="my-username"></b></span>
-          <button class="btn primary" id="change-pass">🔑 Password badlo</button></div>
+          <button class="btn primary" id="change-pass"><i data-ic="key"></i>Password badlo</button></div>
       </div>
       <div class="step-card">
-        <div class="step-title">🔔 Notifications</div>
+        <div class="step-title"><i data-ic="palette"></i>Theme</div>
+        <div id="theme-grid" class="theme-grid"></div>
+        <span class="muted">Is device par save hota hai.</span>
+      </div>
+      <div class="step-card">
+        <div class="step-title"><i data-ic="bell"></i>Notifications</div>
         <div class="setting-row"><span class="grow muted" id="push-state"></span>
-          <button class="btn" id="push-on">🔔 Chalu karo</button></div>
+          <button class="btn" id="push-on"><i data-ic="bell"></i>Chalu karo</button></div>
       </div>
       <div class="step-card">
-        <div class="step-title">🗂️ Groups</div>
-        <div class="setting-row"><span class="grow muted">Staff ko groups (jaise Kitchen, Delivery) mein baanto. 👥 Staff tab mein manage karo.</span>
-          <button class="btn" id="goto-staff">👥 Staff tab</button></div>
+        <div class="step-title"><i data-ic="folder"></i>Groups</div>
+        <div class="setting-row"><span class="grow muted">Staff ko groups (jaise Kitchen, Delivery) mein baanto. Staff tab mein manage karo.</span>
+          <button class="btn" id="goto-staff"><i data-ic="users"></i>Staff tab</button></div>
       </div>
       <div class="step-card">
-        <div class="step-title">🚪 Logout</div>
+        <div class="step-title"><i data-ic="logout"></i>Logout</div>
         <div class="setting-row"><span class="grow muted">Is device se bahar niklo.</span>
-          <button class="btn danger" id="logout2">🚪 Logout</button></div>
+          <button class="btn danger" id="logout2"><i data-ic="logout"></i>Logout</button></div>
       </div>
     </div>
   </section>

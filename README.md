@@ -4,11 +4,11 @@ Give tasks to staff who can't read much. Staff see a **big picture**, **short
 Hinglish text**, a **colour** for how urgent it is, and can **hear** the task
 (your voice note or the phone reading it aloud). Built for phones and tablets.
 
-Dark, high-contrast theme with bright colours that only mean urgency.
+Clean, professional look with 5 themes (Graphite, Paper, Onyx Amber, Plum, Sand) — pick one in ⚙️ Settings; it is saved on that device. Colours on tasks only mean urgency. Task pictures (🧹 🚚 📞 …) stay so staff who can't read know the task at a glance.
 
 ## Login page
 - Switch at the top: **👷 Staff** or **🔐 Admin**.
-- Staff tap their name (the person who logged in last on this phone is shown first with ⭐), then type the PIN on a big number pad. A wrong PIN shakes the dots red. Tablets with a keyboard can type the PIN too.
+- Staff tap their name (the person who logged in last on this phone is shown first, with a small dot), then type the PIN on a big number pad. A wrong PIN shakes the dots red. Tablets with a keyboard can type the PIN too.
 - Admin: username + password with a 👁 show-password button.
 
 ## What staff see
@@ -17,8 +17,8 @@ Dark, high-contrast theme with bright colours that only mean urgency.
 - One card per task, most urgent first:
   🔴 **Late** (blinking) · 🟠 **Jaldi** (due in 2 hours) · 🟡 **Aaj** (today) · 🟢 **Baad mein** · ✅ **Ho gaya**
 - Counter bar at the top shows how many of each colour.
-- **▶️ Suno** plays your voice note — that task card lights up blue, the
-  others fade, and a bar shows how much is left. **🔊 Padho** reads the text aloud.
+- **Suno** (play icon) plays your voice note — that task card gets an outline, the
+  others fade, and a bar shows how much is left. **Padho** (speaker icon) reads the text aloud.
 - **✋ Shuru** = started. **✅ Ho gaya** = done (asks "Ho gaya? Haan / Nahi" to stop mistakes).
 - **🔔 Alert chalu karo** once → phone notifications: 🟢 new task, 🟠 due soon, 🔴 late.
 
@@ -32,7 +32,7 @@ Tabs are at the bottom on phones (easy to reach with a thumb) and at the top on 
    optional **🎤 voice note** (up to 2 min) → **Kaam bhejo**.
 3. **📋 Sab Kaam** tab: all tasks, colour-coded, tap a colour chip or pick a group or person to filter, ⏰ +1 hour, ✅ done, 🗑️ delete.
    Red number on the tab = how many are late. You also get a 🔴 notification when a task goes late.
-4. **⚙️ Settings** tab: change your password, turn notifications on, logout. A red dot/warning shows while the password is still the default.
+4. **⚙️ Settings** tab: change your password, pick a theme, turn notifications on, logout. A red dot/warning shows while the password is still the default.
 
 ## Easiest start (no typing)
 1. On GitHub click **Code → Download ZIP** and unzip it.

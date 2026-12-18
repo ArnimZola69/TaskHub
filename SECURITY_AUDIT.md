@@ -1,6 +1,6 @@
 # Security Audit
 
-**Last full audit:** 2026-12-18 (Session 006, settings, password change, groups). Previous: 2026-12-18 (Session 005), 2026-12-18 (Session 004), 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
+**Last full audit:** 2026-12-19 (Session 007, professional UI + themes). Previous: 2026-12-18 (Session 006), 2026-12-18 (Session 005), 2026-12-18 (Session 004), 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
 **How:** every endpoint read line by line + `npm test` (28 automated security tests in
 `test/security.test.js` and `test/default-admin.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
 
@@ -41,6 +41,11 @@
 | 20 | `DELETE /api/groups/:id` | admin | CSRF; staff in the group are kept and become "no group" (database `ON DELETE SET NULL`) | OK |
 | 16 | `POST /api/push/subscribe` | user | CSRF, 4 KB, only https endpoints of real push services (Google, Mozilla, Apple, Microsoft), key format check, max 5 devices/person | OK |
 
+
+## Session 007 check (screens only)
+- No endpoint or server change; all 20 endpoints re-checked: unchanged.
+- New `public/theme.js` (loaded as a file, no inline script — CSP unchanged). Theme choice is stored in the browser's local storage on that device only (a theme name, nothing personal); unknown values fall back to the default.
+- Icons are drawn with the browser's SVG API from fixed shapes in `common.js` (no HTML strings, no outside files).
 
 ## Session 006 check (settings, password, groups)
 - Owner asked for in-app settings, password change and staff groups/sections. 4 new admin-only endpoints (17–20); all 20 endpoints re-checked; 3 new test groups (28 tests total), including the automatic "staff gets 403 / no login gets 401" check on every new endpoint.

@@ -1,6 +1,7 @@
 'use strict';
 (async () => {
-  const { api, el } = Kaam;
+  const { api, el, ic } = Kaam;
+  Kaam.paintIcons();
   const $ = (id) => document.getElementById(id);
   const LAST = 'kaam_last_staff'; // only the staff id (no secret) to show "last time" first
 
@@ -22,12 +23,12 @@
   // ---------- staff: pick name ----------
   let chosen = null; let pin = ''; let busy = false;
   let staff = [];
-  try { ({ staff } = await api('GET', '/api/login-staff')); } catch { $('staff-list').append(el('p', { class: 'msg bad' }, '⚠️ Server se connect nahi hua')); }
+  try { ({ staff } = await api('GET', '/api/login-staff')); } catch { $('staff-list').append(el('p', { class: 'msg bad' }, 'Server se connect nahi hua')); }
   const lastId = Number(localStorage.getItem(LAST) || 0);
   staff.sort((a, b) => (b.id === lastId) - (a.id === lastId));
   $('staff-list').append(...staff.map((s) => el('button', {
     class: 'name-btn', cssColor: s.color, onclick: () => pick(s),
-  }, s.id === lastId ? el('span', { class: 'last' }, '⭐ Pichhli baar') : null,
+  }, s.id === lastId ? el('span', { class: 'last', title: 'Pichhli baar' }) : null,
      el('span', { class: 'avatar', cssColor: s.color }, s.name.charAt(0).toUpperCase()), s.name)));
   if (!staff.length) $('staff-list').append(el('p', { class: 'muted' }, 'Abhi koi staff nahi hai. Admin login karke staff jodiye.'));
 
@@ -57,7 +58,7 @@
       drawDots(true);
       const d = $('pin-dots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
       navigator.vibrate && navigator.vibrate([120, 60, 120]);
-      $('pin-msg').textContent = e.message === 'Wrong login' ? '❌ Galat PIN. Phir se dabao.' : '⏳ ' + e.message;
+      $('pin-msg').textContent = e.message === 'Wrong login' ? 'Galat PIN. Phir se daalo.' : e.message;
       setTimeout(() => { pin = ''; drawDots(); }, 600);
     } finally { busy = false; }
   }
@@ -73,7 +74,7 @@
     class: 'key' + (k === 'ok' ? ' ok' : k === 'del' ? ' del' : ''),
     'aria-label': k === 'ok' ? 'Login' : k === 'del' ? 'Delete' : k,
     onclick: () => press(k),
-  }, k === 'ok' ? '➜' : k === 'del' ? '⌫' : k)));
+  }, k === 'ok' ? ic('next') : k === 'del' ? ic('backspace') : k)));
   // Tablets with a keyboard can type the PIN too.
   document.addEventListener('keydown', (e) => {
     if ($('pin-pad').hidden) return;
@@ -83,22 +84,23 @@
   });
 
   // ---------- admin ----------
+  $('eye').append(ic('eye'));
   $('eye').onclick = () => {
     const p = $('password'); const showing = p.type === 'text';
     p.type = showing ? 'password' : 'text';
-    $('eye').textContent = showing ? '👁' : '🙈';
+    $('eye').replaceChildren(ic(showing ? 'eye' : 'eyeoff'));
     $('eye').setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
   };
   $('admin-form').onsubmit = async (ev) => {
     ev.preventDefault();
     const f = new FormData(ev.target); const btn = $('admin-submit');
-    btn.disabled = true; btn.textContent = '⏳ ...'; $('admin-msg').textContent = '';
+    btn.disabled = true; btn.textContent = 'Signing in…'; $('admin-msg').textContent = '';
     try {
       await api('POST', '/api/login', { username: f.get('username'), password: f.get('password') });
       location.replace('/admin.html');
     } catch (e) {
-      $('admin-msg').textContent = e.message === 'Wrong login' ? '❌ Username ya password galat hai' : '⏳ ' + e.message;
-      btn.disabled = false; btn.textContent = 'Login ➜';
+      $('admin-msg').textContent = e.message === 'Wrong login' ? 'Username ya password galat hai' : e.message;
+      btn.disabled = false; btn.textContent = 'Sign in';
     }
   };
 

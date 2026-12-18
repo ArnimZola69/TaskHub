@@ -1,18 +1,19 @@
 'use strict';
 (async () => {
-  const { api, el, dueState, ORDER, dueText, speak, toast, modal } = Kaam;
+  const { api, el, dueState, ORDER, dueText, speak, toast, modal, ic } = Kaam;
+  Kaam.paintIcons();
   const $ = (id) => document.getElementById(id);
   const me = await api('GET', '/api/me');
   if (me.role === 'admin') { location.replace('/admin.html'); return; }
-  $('me').textContent = `Namaste, ${me.name}`;
+  $('me').textContent = me.name;
   $('me-avatar').textContent = me.name.charAt(0).toUpperCase();
   $('me-avatar').style.setProperty('--c', me.color);
-  $('logout').onclick = async () => { if (await modal({ icon: '🚪', title: 'Bahar jaana hai?' })) Kaam.logout(); };
+  $('logout').onclick = async () => { if (await modal({ icon: 'logout', title: 'Logout karna hai?' })) Kaam.logout(); };
 
   const bell = $('bell');
   bell.hidden = Kaam.pushEnabled();
   bell.onclick = async () => {
-    try { await Kaam.enablePush(); bell.hidden = true; toast('🔔 Alert chalu ho gaya', 'good'); } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
+    try { await Kaam.enablePush(); bell.hidden = true; toast('Alert chalu ho gaya', 'good'); } catch (e) { toast(e.message, 'bad'); }
   };
   if (Kaam.pushEnabled()) Kaam.enablePush().catch(() => {}); // refresh subscription quietly
 
@@ -52,7 +53,7 @@
     stopPlaying();
     if (wasMe) return;
     const res = await fetch(`/api/tasks/${task.id}/audio`, { credentials: 'same-origin' });
-    if (!res.ok) { toast('⚠️ Voice note nahi mila', 'bad'); return; }
+    if (!res.ok) { toast('Voice note nahi mila', 'bad'); return; }
     const url = URL.createObjectURL(await res.blob());
     const audio = new Audio(url);
     highlight(card, task.id);
@@ -75,8 +76,8 @@
     try {
       await api('PATCH', `/api/tasks/${task.id}`, { status });
       navigator.vibrate && navigator.vibrate(80);
-      toast(status === 'done' ? '🎉 Shabaash! Kaam ho gaya' : '✋ Kaam shuru', 'good');
-    } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
+      toast(status === 'done' ? 'Shabaash! Kaam ho gaya' : 'Kaam shuru', 'good');
+    } catch (e) { toast(e.message, 'bad'); }
     load();
   }
 
@@ -86,17 +87,17 @@
       .sort((a, b) => ORDER[a.s.cls] - ORDER[b.s.cls] || a.t.dueAt - b.t.dueAt);
 
     const count = (c) => all.filter((x) => x.s.cls === c).length;
-    const chip = (key, emoji) => el('button', {
+    const chip = (key, label) => el('button', {
       class: `chip ${key}${filter === key ? ' on' : ''}`, 'aria-pressed': String(filter === key),
       onclick: () => { filter = filter === key ? 'all' : key; stopPlaying(); render(); },
-    }, emoji, key === 'all' ? null : el('span', { class: 'n' }, count(key)));
-    $('alert-bar').replaceChildren(chip('all', '📋'), chip('late', '🔴'), chip('soon', '🟠'), chip('today', '🟡'), chip('later', '🟢'), chip('done', '✅'));
-    document.title = count('late') ? `🔴 ${count('late')} Late - Mera Kaam` : 'Mera Kaam';
+    }, label, key === 'all' ? null : el('span', { class: 'n' }, count(key)));
+    $('alert-bar').replaceChildren(chip('all', 'Sab'), chip('late', 'Late'), chip('soon', 'Jaldi'), chip('today', 'Aaj'), chip('later', 'Baad'), chip('done', 'Ho gaya'));
+    document.title = count('late') ? `(${count('late')} Late) Mera Kaam` : 'Mera Kaam';
 
     if (playing) return; // don't rebuild cards while something is playing
     const list = all.filter((x) => filter === 'all' || x.s.cls === filter);
     if (!list.length) {
-      $('tasks').replaceChildren(el('p', { class: 'empty' }, el('b', {}, '😊'), filter === 'all' ? 'Koi kaam nahi' : 'Is rang ka koi kaam nahi'));
+      $('tasks').replaceChildren(el('p', { class: 'empty' }, ic('check'), filter === 'all' ? 'Koi kaam nahi' : 'Is rang ka koi kaam nahi'));
       return;
     }
     $('tasks').replaceChildren(...list.map(({ t, s }) => {
@@ -104,17 +105,17 @@
       card.append(
         el('div', { class: 'card-head' },
           el('span', { class: 'icon-tile' }, t.icon),
-          el('span', { class: 'due' }, el('span', { class: 'pill' }, `${s.emoji} ${s.label}`), t.status === 'done' ? null : el('small', {}, dueText(t, now)))),
+          el('span', { class: 'due' }, el('span', { class: 'pill' }, s.label), t.status === 'done' ? null : el('small', {}, dueText(t, now)))),
         el('p', { class: 'task-text' }, t.textHi),
         el('div', { class: 'progress' }, el('span')),
         el('div', { class: 'actions' },
-          t.hasAudio ? el('button', { class: 'btn primary', onclick: () => playVoice(t, card) }, '▶️ Suno') : null,
-          el('button', { class: 'btn', onclick: () => readAloud(t, card) }, '🔊 Padho'),
-          t.status === 'todo' ? el('button', { class: 'btn', onclick: () => setStatus(t, 'doing') }, '✋ Shuru') : null,
-          t.status !== 'done' ? el('button', { class: 'btn big ok', onclick: () => setStatus(t, 'done') }, '✅ Ho gaya') : null,
+          t.hasAudio ? el('button', { class: 'btn primary', onclick: () => playVoice(t, card) }, ic('play'), 'Suno') : null,
+          el('button', { class: 'btn', onclick: () => readAloud(t, card) }, ic('volume'), 'Padho'),
+          t.status === 'todo' ? el('button', { class: 'btn', onclick: () => setStatus(t, 'doing') }, ic('start'), 'Shuru') : null,
+          t.status !== 'done' ? el('button', { class: 'btn big ok', onclick: () => setStatus(t, 'done') }, ic('check'), 'Ho gaya') : null,
         ),
       );
-      if (t.status === 'doing') card.append(el('div', { class: 'status-tag' }, '✋ Chal raha hai'));
+      if (t.status === 'doing') card.querySelector('.due').append(el('div', { class: 'status-tag' }, ic('clock'), 'Chal raha hai'));
       return card;
     }));
   }

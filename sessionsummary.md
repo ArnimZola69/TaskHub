@@ -3,6 +3,14 @@
 Newest session on **top**. Every agent must read the **last 15** before starting
 (`npm run summaries`). Format is in `BUILD_MANUAL.md` step 6.
 
+## Session 007 — 2026-12-19 — Professional UI + theme options
+**Asked:** Owner found the UI bubbly/kiddish and emoji-heavy; wanted a professional, sharper look, a few emojis only for tasks, and theme options (not the blue look).
+**Done:** CSS rewritten flat and sharp; 5 themes (Graphite default, Paper, Onyx Amber, Plum, Sand) chosen in Settings, saved per device via `public/theme.js` + localStorage. Decorative emojis replaced by a small line-icon set (`Kaam.ic`, `<i data-ic>` placeholders). Task pictures kept. Screens only.
+**Files:** see `reports/2026-12-19-session-007-professional-ui-themes.md`
+**Tests / audit:** `npm test` 28/28; `npm audit` 0; no endpoint change; CSP unchanged.
+**Open problems / next steps:** Theme is per device, not shared to staff devices (would need an endpoint — ask owner if wanted). HTTPS hosting, real-phone test, Windows .bat test still pending. Owner should change the Keshav password.
+**Notes for next agent:** No decorative emojis in UI text — use `Kaam.ic(name)` / `<i data-ic="name">` (icons listed in `common.js`). Theme colours are CSS variables per `[data-theme]` at the top of `style.css`; urgency colours `--late/--soon/--today/--later/--done` must stay meaningful in every theme. Owner prefers sober, business-like UI.
+
 ## Session 006 — 2026-12-18 — Settings, password change, staff groups
 **Asked:** Owner wanted in-app settings, proper dialog boxes, password change, and groups to divide staff into sections.
 **Done:** ⚙️ Settings tab (password change with current password, notifications, logout, red warning/dot while password is still Keshav). Staff groups: create/rename/delete (staff kept on delete). Staff tab in sections; add/edit staff in pop-up forms (name, group, new PIN, on/off switch). New-task picker grouped; task list filter by group or person. New generic `Kaam.form()` pop-up. DB migration v2.

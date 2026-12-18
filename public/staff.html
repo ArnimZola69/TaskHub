@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0e1a">
+<meta name="theme-color" content="#0e1013">
+<script src="/theme.js"></script>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
@@ -12,8 +13,8 @@
 <body>
 <header class="top">
   <div class="brand-mini"><span id="me-avatar" class="avatar"></span><span id="me" class="hello"></span></div>
-  <button id="bell" class="btn round attn" aria-label="Alert chalu karo" hidden>🔔</button>
-  <button id="logout" class="btn round" aria-label="Logout">🚪</button>
+  <button id="bell" class="btn icon" aria-label="Alert chalu karo" title="Alert chalu karo" hidden><i data-ic="bell"></i></button>
+  <button id="logout" class="btn icon" aria-label="Logout" title="Logout"><i data-ic="logout"></i></button>
 </header>
 <div id="alert-bar" class="alert-bar" role="toolbar" aria-label="Filter"></div>
 <main id="tasks" class="cards"></main>
