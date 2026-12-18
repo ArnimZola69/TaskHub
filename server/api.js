@@ -11,12 +11,10 @@ const { HttpError } = sec;
 const hinglish = require('./hinglish');
 const push = require('./push');
 const events = require('./events');
-const setup = require('./setup');
 
 const AUDIO_MAX = 3 * 1024 * 1024; // ~3 minutes of voice
 const COLORS = ['#1e88e5', '#8e24aa', '#00897b', '#f4511e', '#6d4c41', '#3949ab', '#c0ca33', '#d81b60', '#00acc1', '#5e35b1'];
 const PUSH_HOSTS = ['fcm.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com'];
-const setupLimiter = sec.makeLimiter({ max: 5, windowMs: 15 * 60e3 });
 const translateLimiter = sec.makeLimiter({ max: 30, windowMs: 60e3 });
 
 function json(res, status, data) {
@@ -75,36 +73,7 @@ const route = (method, pattern, access, handler) => routes.push({ method, patter
 // ---------- Login ----------
 route('GET', /^\/api\/login-staff$/, 'public', (req, res) => {
   // Names + colours shown as big buttons on the login screen. No secrets.
-  // setupNeeded = no admin yet, so the login page shows the first-time setup form.
-  json(res, 200, {
-    staff: db.prepare("SELECT id, name, color FROM users WHERE role = 'staff' AND active = 1 ORDER BY name").all(),
-    setupNeeded: !setup.adminExists(),
-  });
-});
-
-// First-time setup: create the first admin. Works only while no admin exists,
-// and only with the one-time code printed in the server window.
-route('POST', /^\/api\/setup$/, 'public', async (req, res) => {
-  if (setup.adminExists()) throw new HttpError(409, 'Setup already done');
-  const ip = sec.clientIp(req);
-  if (setupLimiter.blocked(ip)) throw new HttpError(429, 'Too many tries. Wait 15 minutes.');
-  const b = await sec.readJson(req, 2048);
-  if (!setup.codeMatches(b.code)) { setupLimiter.hit(ip); throw new HttpError(403, 'Wrong setup code'); }
-  const username = sec.str(b.username, 'username', 3, 50).toLowerCase();
-  if (!/^[a-z0-9._-]{3,50}$/.test(username)) throw new HttpError(400, 'Username: 3-50 letters, numbers, . _ -');
-  const password = sec.str(b.password, 'password', 10, 200);
-  db.exec('BEGIN IMMEDIATE');
-  let id;
-  try {
-    if (setup.adminExists()) throw new HttpError(409, 'Setup already done'); // two people at once
-    id = Number(db.prepare("INSERT INTO users (name, role, username, secret_hash, created_at) VALUES (?, 'admin', ?, ?, ?)")
-      .run(username, username, auth.hashSecret(password), Date.now()).lastInsertRowid);
-    db.exec('COMMIT');
-  } catch (e) { db.exec('ROLLBACK'); throw e; }
-  setup.clearCode();
-  setupLimiter.clear(ip);
-  auth.createSession(res, { id, role: 'admin' });
-  json(res, 201, { id, name: username, role: 'admin' });
+  json(res, 200, { staff: db.prepare("SELECT id, name, color FROM users WHERE role = 'staff' AND active = 1 ORDER BY name").all() });
 });
 
 route('POST', /^\/api\/login$/, 'public', async (req, res) => {

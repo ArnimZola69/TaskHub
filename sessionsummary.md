@@ -3,6 +3,14 @@
 Newest session on **top**. Every agent must read the **last 15** before starting
 (`npm run summaries`). Format is in `BUILD_MANUAL.md` step 6.
 
+## Session 005 — 2026-12-18 — Default admin Keshav / Keshav
+**Asked:** Owner couldn't log in and asked for a fixed admin login: Keshav / Keshav.
+**Done:** `server/setup.js` now creates admin `keshav` (shown as Keshav) with password `Keshav` when no admin exists; never resets it; warns in the server window while unchanged. Removed the setup-code page and `POST /api/setup` (16 endpoints again). Login page opens Admin login when there are no staff.
+**Files:** see `reports/2026-12-18-session-005-default-admin.md`
+**Tests / audit:** `npm test` 25/25; `npm audit` 0; risk R9 (known default password) accepted by owner and documented.
+**Open problems / next steps:** Owner should change the password (`npm run create-admin -- keshav`, min 10). No in-app "change password" screen yet — good candidate if the owner asks. Windows .bat still untested on real Windows; HTTPS hosting still not set up.
+**Notes for next agent:** Default credentials can be overridden with `KAAM_ADMIN_USER` / `KAAM_ADMIN_PASSWORD`. Don't remove the "never reset once an admin exists" rule — it protects a changed password.
+
 ## Session 004 — 2026-12-18 — Double-click start files
 **Asked:** Owner couldn't find the terminal / setup code and asked me to get it ready for them.
 **Done:** No owner computer is attached to the session, so added `START-WINDOWS.bat` and `START-MAC.command`: install/check Node.js, `npm install` first time, start app with `COOKIE_SECURE=0`, open browser. Server now prints local + same-Wi-Fi addresses. README "Easiest start" section. `.gitattributes` for line endings.

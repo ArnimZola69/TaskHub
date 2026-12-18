@@ -53,7 +53,7 @@ server.headersTimeout = 20e3;
 
 function start(port = PORT, host = HOST) {
   push.init();
-  setup.printCode(); // only prints when there is no admin yet
+  setup.printLoginInfo(); // creates the default admin if none exists; warns while its password is unchanged
   push.startWatcher();
   setInterval(auth.purgeExpiredSessions, 3600e3).unref();
   return new Promise((resolve) => server.listen(port, host, () => resolve(server)));

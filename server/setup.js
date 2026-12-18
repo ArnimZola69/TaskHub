@@ -1,37 +1,37 @@
 'use strict';
-// First-run setup: while no admin exists, the owner can create the first admin
-// from the login page. It needs a one-time setup code that is printed only in
-// the server window, so a stranger who opens the page first cannot take admin.
-const crypto = require('node:crypto');
+// Default admin (owner's request): on start, if NO admin exists yet, create
+//   username: Keshav   password: Keshav
+// It is never re-created or reset once any admin exists, so a changed password
+// stays changed. Change it with:  npm run create-admin -- keshav
+// (Optional: KAAM_ADMIN_USER / KAAM_ADMIN_PASSWORD override the defaults.)
 const { db } = require('./db');
+const { hashSecret, verifySecret } = require('./auth');
 
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I lookalikes
-let code = null;
+const USERNAME = String(process.env.KAAM_ADMIN_USER || 'keshav').toLowerCase();
+const NAME = process.env.KAAM_ADMIN_USER || 'Keshav';
+const PASSWORD = process.env.KAAM_ADMIN_PASSWORD || 'Keshav';
 
 function adminExists() {
   return !!db.prepare("SELECT 1 FROM users WHERE role = 'admin'").get();
 }
 
-// Makes a new code if setup is needed. Returns the code, or null if an admin exists.
-function ensureCode() {
-  if (adminExists()) { code = null; return null; }
-  if (!code) code = Array.from(crypto.randomBytes(10), (b) => ALPHABET[b % ALPHABET.length]).join('');
-  return code;
+// Returns true if the default admin was created now.
+function ensureDefaultAdmin() {
+  if (adminExists()) return false;
+  db.prepare("INSERT INTO users (name, role, username, secret_hash, created_at) VALUES (?, 'admin', ?, ?, ?)")
+    .run(NAME, USERNAME, hashSecret(PASSWORD), Date.now());
+  return true;
 }
 
-function codeMatches(input) {
-  if (!code || typeof input !== 'string') return false;
-  const a = Buffer.from(input.trim().toUpperCase().replace(/[\s-]/g, ''));
-  const b = Buffer.from(code);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+function usingDefaultPassword() {
+  const row = db.prepare("SELECT secret_hash FROM users WHERE username = ? AND role = 'admin'").get(USERNAME);
+  return !!row && verifySecret(PASSWORD, row.secret_hash);
 }
 
-function clearCode() { code = null; }
-function printCode() {
-  const c = ensureCode();
-  if (!c) return;
-  const pretty = `${c.slice(0, 5)}-${c.slice(5)}`;
-  console.log(`\n  ================================================\n   FIRST-TIME SETUP: no admin yet.\n   Open the app and enter this setup code:\n\n        ${pretty}\n\n   (The code changes every time the server restarts.)\n  ================================================\n`);
+function printLoginInfo() {
+  const created = ensureDefaultAdmin();
+  if (!usingDefaultPassword()) return;
+  console.log(`\n  ================================================\n   ADMIN LOGIN${created ? ' (just created)' : ''}:\n     Username: ${NAME}\n     Password: ${PASSWORD}\n\n   ⚠ Everyone who knows this password can log in as admin.\n     Change it:  npm run create-admin -- ${USERNAME}\n  ================================================\n`);
 }
 
-module.exports = { adminExists, ensureCode, codeMatches, clearCode, printCode, currentCode: () => code };
+module.exports = { adminExists, ensureDefaultAdmin, usingDefaultPassword, printLoginInfo, USERNAME, PASSWORD };

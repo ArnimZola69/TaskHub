@@ -22,28 +22,7 @@
   // ---------- staff: pick name ----------
   let chosen = null; let pin = ''; let busy = false;
   let staff = [];
-  let setupNeeded = false;
-  try { ({ staff, setupNeeded } = await api('GET', '/api/login-staff')); } catch { $('staff-list').append(el('p', { class: 'msg bad' }, '⚠️ Server se connect nahi hua')); }
-  if (setupNeeded) {
-    // No admin yet: show only the first-time setup form.
-    $('setup').hidden = false; $('seg').hidden = true;
-    for (const s of ['staff-pick', 'pin-pad', 'admin-login']) $(s).hidden = true;
-    $('setup-form').onsubmit = async (ev) => {
-      ev.preventDefault();
-      const f = new FormData(ev.target); const btn = $('setup-submit'); const msg = $('setup-msg');
-      if (f.get('password') !== f.get('password2')) { msg.textContent = '❌ Dono password alag hain'; return; }
-      btn.disabled = true; btn.textContent = '⏳ ...'; msg.textContent = '';
-      try {
-        await api('POST', '/api/setup', { code: f.get('code'), username: f.get('username'), password: f.get('password') });
-        location.replace('/admin.html');
-      } catch (e) {
-        msg.textContent = e.message === 'Wrong setup code' ? '❌ Setup code galat hai (server window dekho)' : '❌ ' + e.message;
-        btn.disabled = false; btn.textContent = '✅ Admin banao';
-      }
-    };
-    $('setup-form').querySelector('[name=code]').focus();
-    return;
-  }
+  try { ({ staff } = await api('GET', '/api/login-staff')); } catch { $('staff-list').append(el('p', { class: 'msg bad' }, '⚠️ Server se connect nahi hua')); }
   const lastId = Number(localStorage.getItem(LAST) || 0);
   staff.sort((a, b) => (b.id === lastId) - (a.id === lastId));
   $('staff-list').append(...staff.map((s) => el('button', {
@@ -123,5 +102,6 @@
     }
   };
 
-  show('staff-pick');
+  // No staff yet (fresh install): open the admin login straight away.
+  if (staff.length) show('staff-pick'); else { show('admin-login'); document.querySelector('[name=username]').focus(); }
 })();

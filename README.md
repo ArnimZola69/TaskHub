@@ -39,7 +39,7 @@ Tabs are at the bottom on phones (easy to reach with a thumb) and at the top on 
    - **Windows:** `START-WINDOWS.bat` (if Windows warns, click **More info → Run anyway**)
    - **Mac:** `START-MAC.command` (first time: right-click → **Open** → **Open**)
 3. The first time it installs what it needs (Node.js on Windows; on Mac it opens nodejs.org for you to install). Then a black window opens and the app opens in your browser.
-4. In the black window you'll see **FIRST-TIME SETUP** and a code like `SBEDM-BV36S`. Type it into the browser page, choose your admin username and password. Done.
+4. The browser shows the Admin login: username **Keshav**, password **Keshav**. Done.
 5. Keep the black window open while using the app. Next time just double-click the start file again.
 
 Phones/tablets on the **same Wi-Fi** can open the "Same Wi-Fi" address shown in the black window (for example `http://192.168.1.5:3000`). Notifications and voice recording need HTTPS (below).
@@ -52,14 +52,15 @@ npm start                          # http://localhost:3000
 npm run setup-hooks                # once: turns on the "no push without my OK" git hook
 ```
 
-### Create your admin login (first time only)
-1. Start the app. The server window shows a box: **FIRST-TIME SETUP** with a code like `SBEDM-BV36S`.
-2. Open the app. Instead of the normal login it shows **🛠️ Pehli baar setup**.
-3. Type the code, choose a username and a password (min 10 characters), press **✅ Admin banao**. You are logged in.
-4. After that the setup page is gone for good; log in with **🔐 Admin**.
+### Admin login
+The first start creates the admin automatically:
 
-The code changes every time the server restarts. Forgot your password? In the project folder run
-`npm run create-admin -- <username>` to set a new one (this also creates extra admins).
+- **Username:** `Keshav`
+- **Password:** `Keshav`
+
+Open the app (it shows the Admin login when there are no staff yet), type these, press **Login ➜**.
+
+⚠ This password is written in the app's code, so anyone who can see the code (or guess it) can log in as admin. Change it as soon as you can: run `npm run create-admin -- keshav` in the project folder and choose a new password (min 10 characters). The app never resets it back.
 
 ### For real use: HTTPS (required for notifications + microphone)
 Put the app behind an HTTPS proxy. Easiest is [Caddy](https://caddyserver.com):
@@ -87,6 +88,7 @@ On Android Chrome they work straight away.
 |---|---|
 | `server/index.js` | Web server, security headers, serves `public/` |
 | `server/api.js` | **All** API endpoints (16) |
+| `server/setup.js` | Creates the default admin (Keshav) on the first start |
 | `server/auth.js` | Login, PIN/password hashing, sessions, lockout |
 | `server/security.js` | Input checks, size limits, CSRF, rate limiter |
 | `server/db.js` | SQLite database + migrations |

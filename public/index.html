@@ -18,28 +18,6 @@
       <p>Aaj ka kaam, aasaan tareeke se</p>
     </div>
 
-    <!-- First-time setup: shown only while no admin exists -->
-    <section id="setup" hidden>
-      <h2>🛠️ Pehli baar setup</h2>
-      <p class="muted">Apna admin login banao. Setup code server ki window (terminal) mein likha hai.</p>
-      <form id="setup-form" class="form">
-        <label class="field">Setup code
-          <input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="20" placeholder="ABCDE-FGHJK">
-        </label>
-        <label class="field">Username
-          <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="50" placeholder="jaise: owner">
-        </label>
-        <label class="field">Password (kam se kam 10 akshar)
-          <input name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200">
-        </label>
-        <label class="field">Password dobara
-          <input name="password2" type="password" autocomplete="new-password" required minlength="10" maxlength="200">
-        </label>
-        <button class="btn big primary" type="submit" id="setup-submit">✅ Admin banao</button>
-        <p id="setup-msg" class="msg bad" role="alert"></p>
-      </form>
-    </section>
-
     <div class="seg" id="seg" role="tablist">
       <button id="mode-staff" class="on" role="tab" aria-selected="true">👷 Staff</button>
       <button id="mode-admin" role="tab" aria-selected="false">🔐 Admin</button>
