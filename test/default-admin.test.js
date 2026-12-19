@@ -49,7 +49,14 @@ test('the old first-time setup endpoint is gone', async () => {
   assert.strictEqual(r.status, 404);
 });
 
-test('login page list has no admin info', async () => {
-  const j = await (await fetch(base + '/api/login-staff')).json();
-  assert.deepStrictEqual(Object.keys(j), ['staff']);
+test('the public staff-name list is gone (names are no longer shown before login)', async () => {
+  assert.strictEqual((await fetch(base + '/api/login-staff')).status, 404);
+});
+
+test('default admin is the main admin and must finish setup first', async () => {
+  const r = await login('Keshav', 'a-new-strong-password'); // changed by the test above
+  const cookie = r.headers.get('set-cookie').split(';')[0];
+  const me = await (await fetch(base + '/api/me', { headers: { Cookie: cookie } })).json();
+  assert.strictEqual(me.isOwner, true);
+  assert.strictEqual(me.needsSetup, true);
 });

@@ -4,12 +4,13 @@ Give tasks to staff who can't read much. Staff see a **big picture**, **short
 Hinglish text**, a **colour** for how urgent it is, and can **hear** the task
 (your voice note or the phone reading it aloud). Built for phones and tablets.
 
-Clean, professional look with 5 themes (Graphite, Paper, Onyx Amber, Plum, Sand) — pick one in ⚙️ Settings; it is saved on that device. Colours on tasks only mean urgency. Task pictures (🧹 🚚 📞 …) stay so staff who can't read know the task at a glance.
+Clean, professional look with smooth page transitions and 8 themes (Graphite, Midnight Teal, Obsidian Gold, Royal Plum, Emerald, Nord, Paper, Latte) — pick one in Settings → Theme; it is saved on that device. Colours on tasks only mean urgency. Task pictures (🧹 🚚 📞 …) stay so staff who can't read know the task at a glance.
 
 ## Login page
-- Switch at the top: **👷 Staff** or **🔐 Admin**.
-- Staff tap their name (the person who logged in last on this phone is shown first, with a small dot), then type the PIN on a big number pad. A wrong PIN shakes the dots red. Tablets with a keyboard can type the PIN too.
-- Admin: username + password with a 👁 show-password button.
+- Switch at the top: **Staff** or **Admin**.
+- **Staff:** type their **mobile number**, then their **6-digit PIN** on a big number pad. The phone remembers the number, so next time they only type the PIN ("Number badlo" to switch person). A wrong number/PIN shakes the dots red. Staff names are not shown on the login screen.
+- **Admin:** **mobile number + password** (show-password button).
+- **First login of a new admin (and Keshav on a fresh install):** the app asks for your mobile number and a new password before anything else. Until then nothing else works.
 
 ## What staff see
 - Stays logged in 30 days.
@@ -25,16 +26,20 @@ Clean, professional look with 5 themes (Graphite, Paper, Onyx Amber, Plum, Sand)
 ## What the owner (admin) does
 Tabs are at the bottom on phones (easy to reach with a thumb) and at the top on tablets. Every action shows a short message at the top; questions open a big Haan / Nahi box.
 
-**Groups panel (left):** the button left of the TaskHub logo shows/hides it (on phones it slides in). Groups are listed in your own order (1, 2, 3 …) with the number of staff and a red count of late tasks. Tap a group to see only its tasks and staff everywhere; "Sab groups" shows everyone. Change the order with the ↑ ↓ buttons in the 👥 Staff tab.
+**Menu (left):** the button left of the TaskHub logo shows/hides it (on phones it slides in; a round **+** button gives a quick new task).
+- **Tasks** → Naya kaam · Sab kaam ▸ (Sab groups, 1 Kitchen, 2 Delivery …, with red late counts)
+- **Team** → Staff ▸ (each group) · Groups (order ↑ ↓, rename, delete) · Admins (main admin only)
+- **Settings** → Account (phone, password) · Theme (8 themes with preview) · Notifications
+Sections open/close with the small arrows; the app remembers this.
 
-1. **👥 Staff** tab: **➕ Staff jodo** (name, PIN, group) and **🗂️ Naya group** (e.g. Kitchen, Delivery). Staff are shown in sections by group. Tap a person → pop-up to change name, group, PIN, or switch them off. Groups can be renamed or deleted (their staff move to "Bina group").
-2. **➕ Naya Kaam** tab: pick the person (listed under their group) → type the task in English →
+1. **Team → Staff**: **Staff jodo** (name, mobile number, 6-digit PIN, group). **Team → Groups**: **Naya group** (e.g. Kitchen, Delivery). Staff are shown in sections by group. Tap a person → pop-up to change name, group, PIN, or switch them off. Groups can be renamed or deleted (their staff move to "Bina group").
+2. **Tasks → Naya kaam**: pick the person (listed under their group) → type the task in English →
    **Simple Hinglish banao** (you can edit the result) → pick a picture →
    pick a time (1 ghanta / 3 ghante / Aaj shaam 6 / Kal subah 10 or any time) →
    optional **🎤 voice note** (up to 2 min) → **Kaam bhejo**.
-3. **📋 Sab Kaam** tab: all tasks, colour-coded, tap a colour chip or pick a group or person to filter, ⏰ +1 hour, ✅ done, 🗑️ delete.
+3. **Tasks → Sab kaam**: all tasks, colour-coded, tap a colour chip or pick a group or person to filter, ⏰ +1 hour, ✅ done, 🗑️ delete.
    Red number on the tab = how many are late. You also get a 🔴 notification when a task goes late.
-4. **⚙️ Settings** tab: change your password, pick a theme, turn notifications on, logout. A red dot/warning shows while the password is still the default.
+4. **Settings** (menu): **Account** (change phone number or password, logout), **Theme**, **Notifications**.
 
 ## Easiest start (no typing)
 1. On GitHub click **Code → Download ZIP** and unzip it.
@@ -60,14 +65,13 @@ npm run setup-hooks                # once: turns on the "no push without my OK" 
 ```
 
 ### Admin login
-The first start creates the admin automatically:
+The first start creates the **main admin** automatically: username `Keshav`, password `Keshav`.
+Tap **Admin**, type `Keshav` / `Keshav`. The app then **requires** your mobile number and a new password (min 10 characters). From then on you log in with **your mobile number + your password**; `Keshav/Keshav` stops working.
 
-- **Username:** `Keshav`
-- **Password:** `Keshav`
+Forgot your password? In the project folder: `npm run create-admin -- keshav` (sets a new one from the terminal).
 
-Open the app (it shows the Admin login when there are no staff yet), type these, press **Login ➜**.
-
-⚠ This password is written in the app's code, so anyone who can see the code (or guess it) can log in as admin. Change it as soon as you can: **⚙️ Settings → 🔑 Password badlo** (min 10 characters). The app never resets it back. (Terminal way, e.g. if you forget it: `npm run create-admin -- keshav`.)
+### Admins
+Only the main admin sees **Team → Admins**: add an admin (name, mobile number, a temporary password the app suggests), edit, switch off, or reset their password. New/reset admins must choose their own password at their next login.
 
 ### For real use: HTTPS (required for notifications + microphone)
 Put the app behind an HTTPS proxy. Easiest is [Caddy](https://caddyserver.com):
@@ -94,7 +98,7 @@ On Android Chrome they work straight away.
 | Path | What it is |
 |---|---|
 | `server/index.js` | Web server, security headers, serves `public/` |
-| `server/api.js` | **All** API endpoints (20) |
+| `server/api.js` | **All** API endpoints (23) |
 | `server/setup.js` | Creates the default admin (Keshav) on the first start |
 | `public/icon.svg` | TaskHub logo (a check linked to four team members) |
 | `server/auth.js` | Login, PIN/password hashing, sessions, lockout |

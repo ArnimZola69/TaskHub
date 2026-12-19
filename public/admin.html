@@ -10,32 +10,29 @@
 <link rel="stylesheet" href="/style.css">
 <title>TaskHub Admin</title>
 </head>
-<body class="has-tabbar">
+<body>
 <header class="top">
-  <button id="side-toggle" class="btn icon ghost" aria-label="Groups panel" title="Groups dikhao / chhupao" aria-controls="sidebar" aria-expanded="true"><i data-ic="sidebar"></i></button>
-  <div class="brand-mini"><span class="mark"><i data-ic="logo" class="logo"></i></span><span>TaskHub</span><span class="muted">Admin</span></div>
+  <button id="side-toggle" class="btn icon ghost" aria-label="Menu" title="Menu dikhao / chhupao" aria-controls="sidebar" aria-expanded="true"><i data-ic="sidebar"></i></button>
+  <div class="brand-mini"><span class="mark"><i data-ic="logo" class="logo"></i></span><span>TaskHub</span></div>
+  <nav class="crumb" id="crumb" aria-label="Breadcrumb"></nav>
   <button id="bell" class="btn icon" aria-label="Notifications on" title="Notifications on" hidden><i data-ic="bell"></i></button>
   <button id="logout" class="btn icon" aria-label="Logout" title="Logout"><i data-ic="logout"></i></button>
 </header>
-<div class="shell">
-<aside id="sidebar" class="sidebar" aria-label="Groups">
-  <div class="side-head"><span>Groups</span><button id="side-close" class="btn icon ghost side-close" aria-label="Close groups panel"><i data-ic="x"></i></button></div>
-  <nav id="group-nav" class="group-nav"></nav>
-  <button id="side-add-group" class="btn side-add"><i data-ic="plus"></i>Naya group</button>
-</aside>
-<div id="side-backdrop" class="side-backdrop" hidden></div>
-<div class="content">
-<div id="scope" class="scope" hidden><span class="dot"></span><span id="scope-name"></span><button id="scope-clear" class="btn ghost">Sab groups dikhao</button></div>
-<nav class="tabbar" role="tablist">
-  <button data-tab="new" class="tab on" role="tab"><i data-ic="plus"></i>Naya Kaam</button>
-  <button data-tab="list" class="tab" role="tab"><i data-ic="list"></i>Sab Kaam<b id="late-badge" class="badge" hidden></b></button>
-  <button data-tab="staff" class="tab" role="tab"><i data-ic="users"></i>Staff</button>
-  <button data-tab="settings" class="tab" role="tab"><i data-ic="settings"></i>Settings<span id="settings-dot" class="alert-dot" hidden></span></button>
-</nav>
 
-<main>
-  <!-- New task -->
-  <section id="tab-new" class="panel">
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Menu">
+    <div class="side-head"><span>Menu</span><button id="side-close" class="btn icon ghost side-close" aria-label="Close menu"><i data-ic="x"></i></button></div>
+    <nav id="menu" class="menu"></nav>
+    <div class="side-foot"><span class="avatar" id="me-avatar"></span><div class="who-am-i"><b id="me-name"></b><small id="me-role" class="muted"></small></div></div>
+  </aside>
+  <div id="side-backdrop" class="side-backdrop" hidden></div>
+
+  <main class="content">
+    <div class="page-head panel-wide"><h1 id="page-title" class="page-title"></h1><span id="page-sub" class="muted"></span></div>
+
+    <!-- Tasks › Naya kaam -->
+    <section data-page="new" class="panel" hidden>
+
     <form id="new-form" class="form">
       <div class="step-card">
         <div class="step-title"><b>1</b>Kisko dena hai?<span id="ok-1" class="done-mark" hidden><i data-ic="check"></i></span></div>
@@ -74,58 +71,74 @@
         <button type="submit" class="btn big primary" id="save"><i data-ic="send"></i><span>Kaam bhejo</span></button>
       </div>
     </form>
-  </section>
+    </section>
 
-  <!-- All tasks -->
-  <section id="tab-list" hidden>
-    <div id="alert-bar" class="alert-bar" role="toolbar" aria-label="Filter"></div>
-    <div class="toolbar"><select id="filter-staff" aria-label="Staff filter"><option value="">Sab staff</option></select></div>
-    <div id="task-list" class="cards"></div>
-  </section>
+    <!-- Tasks › Sab kaam -->
+    <section data-page="list" hidden>
+      <div id="alert-bar" class="alert-bar" role="toolbar" aria-label="Filter"></div>
+      <div class="toolbar"><select id="filter-staff" aria-label="Staff filter"><option value="">Sab staff</option></select></div>
+      <div id="task-list" class="cards"></div>
+    </section>
 
-  <!-- Staff, sorted into groups (sections) -->
-  <section id="tab-staff" class="panel" hidden>
-    <div class="top-actions">
-      <button class="btn primary" id="add-staff"><i data-ic="plus"></i>Staff jodo</button>
-      <button class="btn" id="add-group"><i data-ic="folder"></i>Naya group</button>
-    </div>
-    <div id="staff-sections"></div>
-  </section>
+    <!-- Team › Staff -->
+    <section data-page="staff" class="panel" hidden>
+      <div id="no-phone-warn" class="warn-box" hidden><i data-ic="alert"></i><span id="no-phone-text"></span></div>
+      <div class="top-actions"><button class="btn primary" id="add-staff"><i data-ic="plus"></i>Staff jodo</button></div>
+      <div id="staff-sections"></div>
+    </section>
 
-  <!-- Settings -->
-  <section id="tab-settings" class="panel" hidden>
-    <div class="form">
-      <div id="default-warn" class="warn-box" hidden><i data-ic="alert"></i><span>Aapka password abhi bhi default (Keshav) hai. Koi bhi andaza laga sakta hai — abhi badlo.</span></div>
-      <div class="step-card">
-        <div class="step-title"><i data-ic="user"></i>Account</div>
-        <div class="setting-row"><span class="grow">Username: <b id="my-username"></b></span>
-          <button class="btn primary" id="change-pass"><i data-ic="key"></i>Password badlo</button></div>
+    <!-- Team › Groups -->
+    <section data-page="groups" class="panel" hidden>
+      <p class="muted page-intro">Staff ko groups mein baanto (jaise Kitchen, Delivery). Yahi order menu aur har jagah dikhega.</p>
+      <div class="top-actions"><button class="btn primary" id="add-group"><i data-ic="plus"></i>Naya group</button></div>
+      <div id="group-list" class="list"></div>
+    </section>
+
+    <!-- Team › Admins (main admin only) -->
+    <section data-page="admins" class="panel" hidden>
+      <p class="muted page-intro">Naye admin ko ek temporary password do. Pehli login par woh apna password khud banayenge.</p>
+      <div class="top-actions"><button class="btn primary" id="add-admin"><i data-ic="plus"></i>Admin jodo</button></div>
+      <div id="admin-list" class="list"></div>
+    </section>
+
+    <!-- Settings › Account -->
+    <section data-page="account" class="panel" hidden>
+      <div class="form">
+        <div id="default-warn" class="warn-box" hidden><i data-ic="alert"></i><span>Aapka password abhi bhi default (Keshav) hai — abhi badlo.</span></div>
+        <div class="step-card">
+          <div class="kv"><span class="muted">Naam</span><b id="acc-name"></b></div>
+          <div class="kv"><span class="muted">Phone (login ID)</span><b id="acc-phone"></b></div>
+          <div class="kv"><span class="muted">Role</span><b id="acc-role"></b></div>
+          <div class="row wrap">
+            <button class="btn" id="change-phone"><i data-ic="user"></i>Phone badlo</button>
+            <button class="btn primary" id="change-pass"><i data-ic="key"></i>Password badlo</button>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-title"><i data-ic="logout"></i>Logout</div>
+          <div class="setting-row"><span class="grow muted">Is device se bahar niklo.</span>
+            <button class="btn danger" id="logout2"><i data-ic="logout"></i>Logout</button></div>
+        </div>
       </div>
+    </section>
+
+    <!-- Settings › Theme -->
+    <section data-page="theme" class="panel" hidden>
+      <p class="muted page-intro">Is device par save hota hai.</p>
+      <div id="theme-grid" class="theme-grid"></div>
+    </section>
+
+    <!-- Settings › Notifications -->
+    <section data-page="notify" class="panel" hidden>
       <div class="step-card">
-        <div class="step-title"><i data-ic="palette"></i>Theme</div>
-        <div id="theme-grid" class="theme-grid"></div>
-        <span class="muted">Is device par save hota hai.</span>
+        <div class="setting-row"><span class="grow" id="push-state"></span>
+          <button class="btn primary" id="push-on"><i data-ic="bell"></i>Chalu karo</button></div>
+        <p class="muted">Naya kaam, jaldi wala kaam aur late kaam ki khabar is device par aayegi. HTTPS par hi chalta hai.</p>
       </div>
-      <div class="step-card">
-        <div class="step-title"><i data-ic="bell"></i>Notifications</div>
-        <div class="setting-row"><span class="grow muted" id="push-state"></span>
-          <button class="btn" id="push-on"><i data-ic="bell"></i>Chalu karo</button></div>
-      </div>
-      <div class="step-card">
-        <div class="step-title"><i data-ic="folder"></i>Groups</div>
-        <div class="setting-row"><span class="grow muted">Staff ko groups (jaise Kitchen, Delivery) mein baanto. Staff tab mein manage karo.</span>
-          <button class="btn" id="goto-staff"><i data-ic="users"></i>Staff tab</button></div>
-      </div>
-      <div class="step-card">
-        <div class="step-title"><i data-ic="logout"></i>Logout</div>
-        <div class="setting-row"><span class="grow muted">Is device se bahar niklo.</span>
-          <button class="btn danger" id="logout2"><i data-ic="logout"></i>Logout</button></div>
-      </div>
-    </div>
-  </section>
-</main>
+    </section>
+  </main>
 </div>
-</div>
+<button id="fab" class="fab" aria-label="Naya kaam" title="Naya kaam" hidden><i data-ic="plus"></i></button>
 <script src="/common.js"></script>
 <script src="/admin.js"></script>
 </body>

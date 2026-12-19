@@ -46,6 +46,10 @@ function loadTaskFor(user, id) {
   if (user.role !== 'admin' && t.staff_id !== user.id) throw new HttpError(404, 'Not found');
   return t;
 }
+// A phone number can belong to only one person (staff or admin).
+function phoneFree(ph, exceptId) {
+  if (db.prepare('SELECT 1 FROM users WHERE phone = ? AND id != ?').get(ph, exceptId)) throw new HttpError(409, 'Phone number already used');
+}
 // groupId from a request: null/"" = no group, otherwise must be an existing group.
 function groupIdOrNull(v) {
   if (v === null || v === '' || v === undefined) return null;
@@ -76,29 +80,33 @@ function audioLooksValid(buf, mime) {
 }
 
 const routes = [];
-const route = (method, pattern, access, handler) => routes.push({ method, pattern, access, handler });
-// access: 'public' | 'user' (any logged-in) | 'admin'
+const route = (method, pattern, access, handler, opts = {}) => routes.push({ method, pattern, access, handler, setupOk: !!opts.setupOk });
+// access: 'public' | 'user' (any logged-in) | 'admin' | 'owner' (main admin only)
+// setupOk: still allowed while an admin must first add a phone / new password.
 
 // ---------- Login ----------
-route('GET', /^\/api\/login-staff$/, 'public', (req, res) => {
-  // Names + colours shown as big buttons on the login screen. No secrets.
-  json(res, 200, { staff: db.prepare("SELECT id, name, color FROM users WHERE role = 'staff' AND active = 1 ORDER BY name").all() });
-});
-
+// Login. Staff: phone + PIN. Admin: phone + password. The old username login
+// only works for an admin who has not added a phone number yet (first login).
+// Every failure gives the same answer, so nobody can find out which numbers exist.
 route('POST', /^\/api\/login$/, 'public', async (req, res) => {
   const b = await sec.readJson(req, 2048);
   const ip = sec.clientIp(req);
   let user;
-  if (b.username !== undefined) {
+  if (b.pin !== undefined) {
+    const ph = sec.phone(b.phone);
+    const p = sec.pin(b.pin);
+    const row = db.prepare("SELECT * FROM users WHERE phone = ? AND role = 'staff'").get(ph);
+    user = auth.attemptLogin(ip, `s:${ph}`, row, p);
+  } else if (b.phone !== undefined) {
+    const ph = sec.phone(b.phone);
+    const password = sec.str(b.password, 'password', 1, 200);
+    const row = db.prepare("SELECT * FROM users WHERE phone = ? AND role = 'admin'").get(ph);
+    user = auth.attemptLogin(ip, `a:${ph}`, row, password);
+  } else {
     const username = sec.str(b.username, 'username', 1, 50).toLowerCase();
     const password = sec.str(b.password, 'password', 1, 200);
-    const row = db.prepare("SELECT * FROM users WHERE username = ? AND role = 'admin'").get(username);
+    const row = db.prepare("SELECT * FROM users WHERE username = ? AND role = 'admin' AND phone IS NULL").get(username);
     user = auth.attemptLogin(ip, `a:${username}`, row, password);
-  } else {
-    const staffId = sec.intId(b.staffId, 'staffId');
-    const p = sec.pin(b.pin);
-    const row = db.prepare("SELECT * FROM users WHERE id = ? AND role = 'staff'").get(staffId);
-    user = auth.attemptLogin(ip, `s:${staffId}`, row, p);
   }
   auth.createSession(res, user);
   json(res, 200, { id: user.id, name: user.name, role: user.role });
@@ -111,6 +119,7 @@ route('POST', /^\/api\/logout$/, 'public', (req, res) => {
 
 route('GET', /^\/api\/me$/, 'user', (req, res, user) => {
   const out = { ...user };
+  if (user.role !== 'admin') { delete out.isOwner; delete out.mustChange; delete out.needsSetup; }
   if (user.role === 'admin') {
     // Settings shows a warning while the admin still uses the default password.
     const row = db.prepare('SELECT username, secret_hash FROM users WHERE id = ?').get(user.id);
@@ -118,7 +127,7 @@ route('GET', /^\/api\/me$/, 'user', (req, res, user) => {
     out.defaultPassword = auth.verifySecret(setup.PASSWORD, row.secret_hash);
   }
   json(res, 200, out);
-});
+}, { setupOk: true });
 
 // Admin changes own password. Needs the current password; other devices are logged out.
 route('POST', /^\/api\/account\/password$/, 'admin', async (req, res, user) => {
@@ -131,10 +140,72 @@ route('POST', /^\/api\/account\/password$/, 'admin', async (req, res, user) => {
   // 403, not 401: the browser app treats 401 as "logged out".
   if (!auth.verifySecret(current, row.secret_hash)) { passwordLimiter.hit(key); throw new HttpError(403, 'Wrong current password'); }
   if (next === current) throw new HttpError(400, 'New password must be different');
-  db.prepare('UPDATE users SET secret_hash = ? WHERE id = ?').run(auth.hashSecret(next), user.id);
+  db.prepare('UPDATE users SET secret_hash = ?, must_change = 0 WHERE id = ?').run(auth.hashSecret(next), user.id);
   auth.destroyUserSessions(user.id);
   auth.createSession(res, user); // keep this device logged in
   passwordLimiter.clear(key);
+  json(res, 200, { ok: true });
+}, { setupOk: true });
+
+// Admin sets / changes own phone number (their login ID). Needs the current password.
+route('POST', /^\/api\/account\/phone$/, 'admin', async (req, res, user) => {
+  const key = `pw:${user.id}`;
+  if (passwordLimiter.blocked(key)) throw new HttpError(429, 'Too many tries. Wait 15 minutes.');
+  const b = await sec.readJson(req, 2048);
+  const current = sec.str(b.current, 'current', 1, 200);
+  const ph = sec.phone(b.phone);
+  const row = db.prepare('SELECT secret_hash FROM users WHERE id = ?').get(user.id);
+  if (!auth.verifySecret(current, row.secret_hash)) { passwordLimiter.hit(key); throw new HttpError(403, 'Wrong current password'); }
+  phoneFree(ph, user.id);
+  db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(ph, user.id);
+  passwordLimiter.clear(key);
+  json(res, 200, { ok: true });
+}, { setupOk: true });
+
+// ---------- Admins (main admin only) ----------
+route('GET', /^\/api\/admins$/, 'owner', (req, res) => {
+  json(res, 200, db.prepare(
+    `SELECT id, name, phone, active, is_owner AS isOwner, must_change AS mustChange FROM users
+     WHERE role = 'admin' ORDER BY is_owner DESC, active DESC, name`
+  ).all().map((a) => ({ ...a, isOwner: !!a.isOwner, mustChange: !!a.mustChange, active: !!a.active })));
+});
+
+// New admins get a temporary password and must choose their own at first login.
+route('POST', /^\/api\/admins$/, 'owner', async (req, res) => {
+  const b = await sec.readJson(req);
+  const name = sec.str(b.name, 'name', 1, 40);
+  const ph = sec.phone(b.phone);
+  const password = sec.str(b.password, 'temporary password', 10, 200);
+  phoneFree(ph, 0);
+  if (db.prepare("SELECT COUNT(*) n FROM users WHERE role = 'admin'").get().n >= 20) throw new HttpError(400, 'Max 20 admins');
+  const r = db.prepare("INSERT INTO users (name, role, phone, secret_hash, must_change, created_at) VALUES (?, 'admin', ?, ?, 1, ?)")
+    .run(name, ph, auth.hashSecret(password), Date.now());
+  events.emit('admin.created', { adminId: Number(r.lastInsertRowid) });
+  json(res, 201, { id: Number(r.lastInsertRowid) });
+});
+
+route('PATCH', /^\/api\/admins\/(\d+)$/, 'owner', async (req, res, user, m) => {
+  const id = sec.intId(m[1], 'id');
+  const row = db.prepare("SELECT id, is_owner FROM users WHERE id = ? AND role = 'admin'").get(id);
+  if (!row) throw new HttpError(404, 'Not found');
+  if (row.id === user.id || row.is_owner) throw new HttpError(403, 'Change your own account in Settings');
+  const b = await sec.readJson(req);
+  const changes = {};
+  if (b.name !== undefined) { db.prepare('UPDATE users SET name = ? WHERE id = ?').run(sec.str(b.name, 'name', 1, 40), id); changes.name = true; }
+  if (b.phone !== undefined) { const ph = sec.phone(b.phone); phoneFree(ph, id); db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(ph, id); changes.phone = true; }
+  if (b.password !== undefined) {
+    // Reset: temporary password, must change at next login, logged out everywhere.
+    db.prepare('UPDATE users SET secret_hash = ?, must_change = 1 WHERE id = ?').run(auth.hashSecret(sec.str(b.password, 'temporary password', 10, 200)), id);
+    auth.destroyUserSessions(id); changes.password = true;
+  }
+  if (b.active !== undefined) {
+    if (typeof b.active !== 'boolean') throw new HttpError(400, 'active invalid');
+    db.prepare('UPDATE users SET active = ? WHERE id = ?').run(b.active ? 1 : 0, id);
+    if (!b.active) { auth.destroyUserSessions(id); db.prepare('DELETE FROM push_subs WHERE user_id = ?').run(id); }
+    changes.active = b.active;
+  }
+  if (!Object.keys(changes).length) throw new HttpError(400, 'Nothing to change');
+  events.emit('admin.updated', { adminId: id, changes });
   json(res, 200, { ok: true });
 });
 
@@ -190,7 +261,7 @@ route('DELETE', /^\/api\/groups\/(\d+)$/, 'admin', (req, res, user, m) => {
 route('GET', /^\/api\/staff$/, 'admin', (req, res) => {
   json(res, 200, {
     staff: db.prepare(
-      `SELECT u.id, u.name, u.color, u.active, u.group_id AS groupId,
+      `SELECT u.id, u.name, u.color, u.active, u.group_id AS groupId, u.phone,
          (SELECT COUNT(*) FROM tasks t WHERE t.staff_id = u.id AND t.status != 'done') AS openTasks
        FROM users u WHERE u.role = 'staff' ORDER BY u.active DESC, u.name`
     ).all(),
@@ -201,11 +272,13 @@ route('GET', /^\/api\/staff$/, 'admin', (req, res) => {
 route('POST', /^\/api\/staff$/, 'admin', async (req, res) => {
   const b = await sec.readJson(req);
   const name = sec.str(b.name, 'name', 1, 40);
-  const p = sec.pin(b.pin);
+  const ph = sec.phone(b.phone);
+  const p = sec.newPin(b.pin);
   const groupId = groupIdOrNull(b.groupId);
+  phoneFree(ph, 0);
   const count = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'staff'").get().n;
-  const r = db.prepare("INSERT INTO users (name, role, secret_hash, color, group_id, created_at) VALUES (?, 'staff', ?, ?, ?, ?)")
-    .run(name, auth.hashSecret(p), COLORS[count % COLORS.length], groupId, Date.now());
+  const r = db.prepare("INSERT INTO users (name, role, phone, secret_hash, color, group_id, created_at) VALUES (?, 'staff', ?, ?, ?, ?, ?)")
+    .run(name, ph, auth.hashSecret(p), COLORS[count % COLORS.length], groupId, Date.now());
   events.emit('staff.created', { staffId: Number(r.lastInsertRowid) });
   json(res, 201, { id: Number(r.lastInsertRowid) });
 });
@@ -218,8 +291,9 @@ route('PATCH', /^\/api\/staff\/(\d+)$/, 'admin', async (req, res, user, m) => {
   const changes = {};
   if (b.name !== undefined) { db.prepare('UPDATE users SET name = ? WHERE id = ?').run(sec.str(b.name, 'name', 1, 40), id); changes.name = true; }
   if (b.groupId !== undefined) { db.prepare('UPDATE users SET group_id = ? WHERE id = ?').run(groupIdOrNull(b.groupId), id); changes.groupId = true; }
+  if (b.phone !== undefined) { const ph = sec.phone(b.phone); phoneFree(ph, id); db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(ph, id); changes.phone = true; }
   if (b.pin !== undefined) {
-    db.prepare('UPDATE users SET secret_hash = ? WHERE id = ?').run(auth.hashSecret(sec.pin(b.pin)), id);
+    db.prepare('UPDATE users SET secret_hash = ? WHERE id = ?').run(auth.hashSecret(sec.newPin(b.pin)), id);
     auth.destroyUserSessions(id); changes.pin = true;
   }
   if (b.active !== undefined) {
@@ -360,7 +434,10 @@ async function handleApi(req, res, pathname) {
   if (r.access !== 'public') {
     user = auth.currentUser(req);
     if (!user) throw new HttpError(401, 'Login required');
-    if (r.access === 'admin' && user.role !== 'admin') throw new HttpError(403, 'Forbidden');
+    if ((r.access === 'admin' || r.access === 'owner') && user.role !== 'admin') throw new HttpError(403, 'Forbidden');
+    if (r.access === 'owner' && !user.isOwner) throw new HttpError(403, 'Only the main admin can do this');
+    // Admin with no phone / temporary password: only the account-setup endpoints work.
+    if (user.needsSetup && !r.setupOk) throw new HttpError(403, 'Account setup required');
   }
   await r.handler(req, res, user, pathname.match(r.pattern));
 }

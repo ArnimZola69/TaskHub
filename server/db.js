@@ -68,6 +68,12 @@ const MIGRATIONS = [
   // v3: owner-controlled order of groups (shown in this order everywhere).
   `ALTER TABLE groups ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
    UPDATE groups SET position = id;`,
+  // v4: phone-number login, main admin (owner), forced first-login setup.
+  `ALTER TABLE users ADD COLUMN phone TEXT;
+   CREATE UNIQUE INDEX idx_users_phone ON users(phone) WHERE phone IS NOT NULL;
+   ALTER TABLE users ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0;
+   UPDATE users SET is_owner = 1 WHERE id = (SELECT MIN(id) FROM users WHERE role = 'admin');`,
   // Add new migrations at the END of this list. Never edit an old one.
 ];
 

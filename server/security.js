@@ -83,6 +83,24 @@ function pin(v) {
   if (typeof v !== 'string' || !/^\d{4,6}$/.test(v)) throw new HttpError(400, 'PIN must be 4-6 digits');
   return v;
 }
+// Indian mobile number: 10 digits starting 6-9. Accepts +91 / 91 / 0 in front,
+// spaces, dashes and brackets. Always stored as the plain 10 digits.
+function phone(v) {
+  if (typeof v !== 'string' && typeof v !== 'number') throw new HttpError(400, 'Phone number required');
+  let d = String(v).replace(/[\s\-().]/g, '');
+  if (d.startsWith('+91')) d = d.slice(3);
+  else if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (!/^[6-9]\d{9}$/.test(d)) throw new HttpError(400, 'Phone must be a 10-digit mobile number');
+  return d;
+}
+// New staff PINs: exactly 6 digits, not an easy pattern (111111, 123456, 654321 ...).
+// (Older 4-6 digit PINs still work for login until they are changed.)
+function newPin(v) {
+  if (typeof v !== 'string' || !/^\d{6}$/.test(v)) throw new HttpError(400, 'PIN must be 6 digits');
+  if (/^(\d)\1{5}$/.test(v) || '01234567890'.includes(v) || '09876543210'.includes(v)) throw new HttpError(400, 'PIN too easy to guess');
+  return v;
+}
 function timestamp(v, name) {
   const n = Number(v);
   const now = Date.now();
@@ -111,4 +129,4 @@ function makeLimiter({ max, windowMs }) {
   };
 }
 
-module.exports = { SECURITY_HEADERS, HttpError, readBody, readJson, checkCsrf, clientIp, str, intId, pin, timestamp, oneOf, makeLimiter };
+module.exports = { SECURITY_HEADERS, HttpError, readBody, readJson, checkCsrf, clientIp, str, intId, pin, newPin, phone, timestamp, oneOf, makeLimiter };

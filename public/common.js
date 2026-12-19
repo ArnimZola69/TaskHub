@@ -54,13 +54,18 @@ const Kaam = (() => {
 
   // ---------- themes (saved per device) ----------
   const THEMES = [
-    { id: 'graphite', name: 'Graphite', desc: 'Dark, neutral', sw: ['#0e1013', '#1d2127', '#f2f3f5'] },
-    { id: 'paper', name: 'Paper', desc: 'Light, clean', sw: ['#f6f7f9', '#ffffff', '#111418'] },
-    { id: 'onyx', name: 'Onyx Amber', desc: 'Black with amber', sw: ['#000000', '#161616', '#f59e0b'] },
-    { id: 'plum', name: 'Plum', desc: 'Dark violet', sw: ['#120f17', '#211b2b', '#a78bfa'] },
-    { id: 'sand', name: 'Sand', desc: 'Light, warm', sw: ['#f5f1ea', '#fffdf9', '#b45309'] },
+    { id: 'graphite', name: 'Graphite', desc: 'Dark, neutral' },
+    { id: 'midnight', name: 'Midnight Teal', desc: 'Deep night, teal' },
+    { id: 'gold', name: 'Obsidian Gold', desc: 'Black and gold' },
+    { id: 'plum', name: 'Royal Plum', desc: 'Dark violet' },
+    { id: 'emerald', name: 'Emerald', desc: 'Deep green' },
+    { id: 'nord', name: 'Nord', desc: 'Cool slate' },
+    { id: 'paper', name: 'Paper', desc: 'Light, crisp' },
+    { id: 'latte', name: 'Latte', desc: 'Light, warm' },
   ];
+  const RENAMED = { onyx: 'gold', sand: 'latte' };
   function setTheme(id) {
+    id = RENAMED[id] || id;
     if (!THEMES.some((t) => t.id === id)) id = 'graphite';
     document.documentElement.setAttribute('data-theme', id);
     try { localStorage.setItem('kaam_theme', id); } catch {}
@@ -164,7 +169,7 @@ const Kaam = (() => {
   function modal({ icon = '', title, ok = 'Haan', cancel = 'Nahi', okClass = 'ok', input = null }) {
     return new Promise((resolve) => {
       const field = input ? el('input', { inputmode: input.inputmode || 'text', placeholder: input.placeholder || '', maxlength: input.maxlength || 100, autocomplete: 'off' }) : null;
-      const close = (v) => { box.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+      const close = (v) => { closeBox(box); document.removeEventListener('keydown', onKey); resolve(v); };
       const yes = () => close(field ? (field.value.trim() || null) : true);
       const onKey = (e) => { if (e.key === 'Escape') close(field ? null : false); if (e.key === 'Enter' && field) yes(); };
       const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', onclick: (e) => { if (e.target === box) close(field ? null : false); } },
@@ -185,7 +190,13 @@ const Kaam = (() => {
   // value, options: [{ value, label }], placeholder, maxlength, hint }].
   // submit(values) may throw: the error is shown inside the box and it stays open.
   // Resolves true when submit succeeded, false when cancelled.
-  function form({ icon = '', title, fields, ok = 'Save', cancel = 'Cancel', submit }) {
+  // Fade the pop-up out, then remove it.
+  function closeBox(box) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return box.remove();
+    box.classList.add('closing'); setTimeout(() => box.remove(), 160);
+  }
+  // locked: no Cancel, no closing by tapping outside or Escape (used for required setup).
+  function form({ icon = '', title, intro = '', fields, ok = 'Save', cancel = 'Cancel', submit, locked = false }) {
     return new Promise((resolve) => {
       const inputs = {};
       const rows = fields.map((f) => {
@@ -200,8 +211,8 @@ const Kaam = (() => {
           return el('label', { class: 'toggle-row' }, el('span', {}, f.label), input);
         } else {
           input = el('input', {
-            name: f.name, type: f.type === 'password' ? 'password' : 'text',
-            inputmode: f.type === 'pin' ? 'numeric' : null, maxlength: f.maxlength || 200,
+            name: f.name, type: f.type === 'password' ? 'password' : f.type === 'tel' ? 'tel' : 'text',
+            inputmode: f.type === 'pin' || f.type === 'tel' ? 'numeric' : null, maxlength: f.maxlength || 200,
             placeholder: f.placeholder || '', autocomplete: f.type === 'password' ? (f.autocomplete || 'current-password') : 'off',
           });
           input.value = f.value == null ? '' : String(f.value);
@@ -211,8 +222,8 @@ const Kaam = (() => {
       });
       const msg = el('p', { class: 'msg bad', role: 'alert' });
       const okBtn = el('button', { type: 'submit', class: 'btn big primary' }, ok);
-      const close = (v) => { box.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
-      const onKey = (e) => { if (e.key === 'Escape') close(false); };
+      const close = (v) => { closeBox(box); document.removeEventListener('keydown', onKey); resolve(v); };
+      const onKey = (e) => { if (e.key === 'Escape' && !locked) close(false); };
       const formEl = el('form', { class: 'form', novalidate: true, onsubmit: async (ev) => {
         ev.preventDefault();
         const values = {};
@@ -221,10 +232,11 @@ const Kaam = (() => {
         try { await submit(values); close(true); }
         catch (e) { msg.textContent = e.message; okBtn.disabled = false; }
       } }, ...rows, msg,
-        el('div', { class: 'row' }, okBtn, el('button', { type: 'button', class: 'btn big', onclick: () => close(false) }, cancel)));
-      const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', onclick: (e) => { if (e.target === box) close(false); } },
+        el('div', { class: 'row' }, okBtn, locked ? null : el('button', { type: 'button', class: 'btn big', onclick: () => close(false) }, cancel)));
+      const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', onclick: (e) => { if (e.target === box && !locked) close(false); } },
         el('div', { class: 'modal-box wide' },
-          el('div', { class: 'modal-title' }, modalIcon(icon), el('p', { class: 'modal-q' }, title)), formEl));
+          el('div', { class: 'modal-title' }, modalIcon(icon), el('p', { class: 'modal-q' }, title)),
+          intro ? el('p', { class: 'muted modal-intro' }, intro) : null, formEl));
       document.body.append(box);
       document.addEventListener('keydown', onKey);
       const first = formEl.querySelector('input:not([type=checkbox]), select');
@@ -232,7 +244,21 @@ const Kaam = (() => {
     });
   }
 
+  // Soft ripple where a button is tapped.
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest('.btn, .key, .chip, .name-btn, .theme-opt, .side-item, .menu-item');
+    if (!b || b.disabled || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = b.getBoundingClientRect(); const size = Math.max(r.width, r.height);
+    const dot = el('span', { class: 'ripple' });
+    dot.style.width = dot.style.height = size + 'px';
+    dot.style.left = (e.clientX - r.left - size / 2) + 'px'; dot.style.top = (e.clientY - r.top - size / 2) + 'px';
+    b.append(dot); setTimeout(() => dot.remove(), 520);
+  }, { passive: true });
+
+  // "9811122233" -> "98111 22233"
+  const fmtPhone = (p) => (p && /^\d{10}$/.test(p) ? `${p.slice(0, 5)} ${p.slice(5)}` : p || '');
+
   async function logout() { try { await api('POST', '/api/logout'); } finally { location.href = '/'; } }
 
-  return { api, dueState, ORDER, dueText, el, speak, enablePush, pushEnabled, logout, toast, modal, form, ic, paintIcons, THEMES, setTheme, currentTheme };
+  return { api, dueState, ORDER, dueText, el, speak, enablePush, pushEnabled, logout, toast, modal, form, ic, paintIcons, THEMES, setTheme, currentTheme, fmtPhone };
 })();

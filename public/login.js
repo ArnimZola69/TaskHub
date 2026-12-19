@@ -3,7 +3,7 @@
   const { api, el, ic } = Kaam;
   Kaam.paintIcons();
   const $ = (id) => document.getElementById(id);
-  const LAST = 'kaam_last_staff'; // only the staff id (no secret) to show "last time" first
+  const LAST = 'kaam_last_phone'; // this device's last staff number, so they only type the PIN
 
   // Already logged in? Go straight to the right screen.
   try {
@@ -11,54 +11,53 @@
     if (r.ok) { const me = await r.json(); location.replace(me.role === 'admin' ? '/admin.html' : '/staff.html'); return; }
   } catch {}
 
+  const SECTIONS = ['staff-phone', 'pin-pad', 'admin-login'];
   function show(id) {
-    for (const s of ['staff-pick', 'pin-pad', 'admin-login']) $(s).hidden = s !== id;
+    for (const s of SECTIONS) { $(s).hidden = s !== id; if (s === id) { $(s).classList.remove('page-in'); void $(s).offsetWidth; $(s).classList.add('page-in'); } }
     const admin = id === 'admin-login';
     $('mode-staff').classList.toggle('on', !admin); $('mode-admin').classList.toggle('on', admin);
     $('mode-staff').setAttribute('aria-selected', String(!admin)); $('mode-admin').setAttribute('aria-selected', String(admin));
   }
-  $('mode-staff').onclick = () => show(chosen ? 'pin-pad' : 'staff-pick');
-  $('mode-admin').onclick = () => { show('admin-login'); document.querySelector('[name=username]').focus(); };
+  // Same rules as the server: 10-digit mobile, +91 / 0 allowed in front.
+  function cleanPhone(v) {
+    let d = String(v || '').replace(/[\s\-().]/g, '');
+    if (d.startsWith('+91')) d = d.slice(3); else if (d.length === 12 && d.startsWith('91')) d = d.slice(2); else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+    return /^[6-9]\d{9}$/.test(d) ? d : null;
+  }
+  const masked = (p) => `${p.slice(0, 2)}••• ••${p.slice(7)}`;
 
-  // ---------- staff: pick name ----------
-  let chosen = null; let pin = ''; let busy = false;
-  let staff = [];
-  try { ({ staff } = await api('GET', '/api/login-staff')); } catch { $('staff-list').append(el('p', { class: 'msg bad' }, 'Server se connect nahi hua')); }
-  const lastId = Number(localStorage.getItem(LAST) || 0);
-  staff.sort((a, b) => (b.id === lastId) - (a.id === lastId));
-  $('staff-list').append(...staff.map((s) => el('button', {
-    class: 'name-btn', cssColor: s.color, onclick: () => pick(s),
-  }, s.id === lastId ? el('span', { class: 'last', title: 'Pichhli baar' }) : null,
-     el('span', { class: 'avatar', cssColor: s.color }, s.name.charAt(0).toUpperCase()), s.name)));
-  if (!staff.length) $('staff-list').append(el('p', { class: 'muted' }, 'Abhi koi staff nahi hai. Admin login karke staff jodiye.'));
-
-  function pick(s) {
-    chosen = s; pin = ''; drawDots(); $('pin-msg').textContent = '';
-    $('pin-name').textContent = s.name;
-    $('pin-avatar').textContent = s.name.charAt(0).toUpperCase();
-    $('pin-avatar').style.setProperty('--c', s.color);
+  // ---------- staff: phone, then PIN ----------
+  let phone = null; let pin = ''; let busy = false;
+  function toPin(p) {
+    phone = p; pin = ''; drawDots(); $('pin-msg').textContent = '';
+    $('pin-phone').replaceChildren(ic('user'), masked(p));
     show('pin-pad');
   }
-  $('pin-back').onclick = () => { chosen = null; show('staff-pick'); };
+  $('phone-form').onsubmit = (ev) => {
+    ev.preventDefault();
+    const p = cleanPhone($('staff-phone-input').value);
+    if (!p) { $('phone-msg').textContent = 'Sahi 10 number ka mobile number daalo'; return; }
+    $('phone-msg').textContent = ''; toPin(p);
+  };
+  $('pin-back').onclick = () => { try { localStorage.removeItem(LAST); } catch {} $('staff-phone-input').value = ''; show('staff-phone'); $('staff-phone-input').focus(); };
 
-  // ---------- staff: PIN pad ----------
   function drawDots(bad) {
     const d = $('pin-dots');
-    d.replaceChildren(...Array.from({ length: Math.max(4, pin.length) }, (_, i) => el('span', { class: i < pin.length ? 'dot on' : 'dot' })));
+    d.replaceChildren(...Array.from({ length: Math.max(6, pin.length) }, (_, i) => el('span', { class: i < pin.length ? 'dot on' : 'dot' })));
     d.classList.toggle('bad', !!bad);
   }
   async function tryLogin() {
     if (busy || pin.length < 4) return;
     busy = true;
     try {
-      await api('POST', '/api/login', { staffId: chosen.id, pin });
-      localStorage.setItem(LAST, String(chosen.id));
+      await api('POST', '/api/login', { phone, pin });
+      try { localStorage.setItem(LAST, phone); } catch {}
       location.replace('/staff.html');
     } catch (e) {
       drawDots(true);
       const d = $('pin-dots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
       navigator.vibrate && navigator.vibrate([120, 60, 120]);
-      $('pin-msg').textContent = e.message === 'Wrong login' ? 'Galat PIN. Phir se daalo.' : e.message;
+      $('pin-msg').textContent = e.message === 'Wrong login' ? 'Number ya PIN galat hai. Phir se daalo.' : e.message;
       setTimeout(() => { pin = ''; drawDots(); }, 600);
     } finally { busy = false; }
   }
@@ -68,6 +67,7 @@
     else if (pin.length < 6) pin += k;
     $('pin-msg').textContent = '';
     drawDots();
+    if (pin.length === 6) tryLogin(); // 6-digit PINs log in by themselves
   }
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
   $('keypad').append(...keys.map((k) => el('button', {
@@ -75,7 +75,6 @@
     'aria-label': k === 'ok' ? 'Login' : k === 'del' ? 'Delete' : k,
     onclick: () => press(k),
   }, k === 'ok' ? ic('next') : k === 'del' ? ic('backspace') : k)));
-  // Tablets with a keyboard can type the PIN too.
   document.addEventListener('keydown', (e) => {
     if ($('pin-pad').hidden) return;
     if (/^\d$/.test(e.key)) press(e.key);
@@ -94,16 +93,25 @@
   $('admin-form').onsubmit = async (ev) => {
     ev.preventDefault();
     const f = new FormData(ev.target); const btn = $('admin-submit');
+    const id = String(f.get('username') || '').trim();
+    const p = cleanPhone(id);
+    // Digits -> phone login. Letters -> username (only before a phone is added).
+    const body = p ? { phone: p, password: f.get('password') } : /^\d/.test(id) ? null : { username: id, password: f.get('password') };
+    if (!body) { $('admin-msg').textContent = 'Sahi 10 number ka mobile number daalo'; return; }
     btn.disabled = true; btn.textContent = 'Signing in…'; $('admin-msg').textContent = '';
     try {
-      await api('POST', '/api/login', { username: f.get('username'), password: f.get('password') });
+      await api('POST', '/api/login', body);
       location.replace('/admin.html');
     } catch (e) {
-      $('admin-msg').textContent = e.message === 'Wrong login' ? 'Username ya password galat hai' : e.message;
+      $('admin-msg').textContent = e.message === 'Wrong login' ? 'Phone number ya password galat hai' : e.message;
       btn.disabled = false; btn.textContent = 'Sign in';
     }
   };
 
-  // No staff yet (fresh install): open the admin login straight away.
-  if (staff.length) show('staff-pick'); else { show('admin-login'); document.querySelector('[name=username]').focus(); }
+  $('mode-staff').onclick = () => show(phone ? 'pin-pad' : 'staff-phone');
+  $('mode-admin').onclick = () => { show('admin-login'); document.querySelector('[name=username]').focus(); };
+
+  // This phone remembers its staff member: go straight to the PIN pad.
+  let last = null; try { last = localStorage.getItem(LAST); } catch {}
+  if (last && cleanPhone(last)) toPin(last); else show('staff-phone');
 })();

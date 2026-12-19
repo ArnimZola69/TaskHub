@@ -3,6 +3,14 @@
 Newest session on **top**. Every agent must read the **last 15** before starting
 (`npm run summaries`). Format is in `BUILD_MANUAL.md` step 6.
 
+## Session 010 — 2026-12-19 — Phone login, admins, nested menu, motion, 8 themes
+**Asked:** Phone-number-based login for staff and admins (more secure), main admin can create admins, smoother transitions/effect, left panel as the main nested menu (themes, settings, admins, staff, groups inside), better themes.
+**Done:** Owner chose phone + PIN/password (no SMS) and the nested menu. Migration v4 (phone unique, is_owner, must_change). Staff: phone → 6-digit PIN (old PINs still work). Admin: phone + password; username only before a phone exists. Forced first-login setup enforced server-side. Main admin manages admins (temp password, reset, switch off). Public staff-name list removed. Admin UI rebuilt: nested menu, breadcrumb, pages (new, list, staff, groups, admins, account, theme, notify), phone FAB. Page/card/pop-up animations, ripple. 8 themes with live preview cards.
+**Files:** see `reports/2026-12-19-session-010-phone-login-admins-menu.md`
+**Tests / audit:** `npm test` 34/34; `npm audit` 0; 23 endpoints audited; R1 fixed, R2/R9 reduced.
+**Open problems / next steps:** Existing staff must get phone numbers (UI warns). Optional SMS OTP not built (owner said no for now). Staff screen itself unchanged. HTTPS hosting, real-phone and Windows tests still pending.
+**Notes for next agent:** Admin routes need `{ setupOk: true }` to work during forced setup; 'owner' access = main admin. Use `go(page, group)` in admin.js for navigation; menu built in `drawMenu()`. Kaam.api treats 401 as logout — use 403 for wrong passwords. Theme ids: graphite, midnight, gold, plum, emerald, nord, paper, latte (onyx/sand mapped).
+
 ## Session 009 — 2026-12-19 — TaskHub name, groups panel, logo
 **Asked:** Rename app to TaskHub; groups as a sequential tab on the left near the logo that can be shown/hidden; create a logo.
 **Done:** Visible name TaskHub (titles, header, sign-in, manifest, notifications, README). Left groups panel in admin: toggle next to logo, numbered groups in owner order with staff + late counts; selecting filters task list, staff tab and picker; remembered open/closed on desktop, slide-in on phones. Group order: migration v3 `position` + `move: up/down` on PATCH groups, ↑ ↓ in Staff tab. New hub-style logo (`logo` icon + `public/icon.svg`).

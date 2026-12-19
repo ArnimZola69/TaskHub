@@ -23,18 +23,22 @@
       <button id="mode-admin" role="tab" aria-selected="false"><i data-ic="lock"></i>Admin</button>
     </div>
 
-    <!-- Staff: tap your name -->
-    <section id="staff-pick">
-      <h2>Apna naam chuno</h2>
-      <div id="staff-list" class="name-grid"></div>
+    <!-- Staff step 1: phone number -->
+    <section id="staff-phone">
+      <form id="phone-form" class="form">
+        <label class="field">Aapka phone number
+          <input id="staff-phone-input" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" placeholder="98xxx xxxxx" class="big-input">
+        </label>
+        <button class="btn big primary" type="submit"><span>Aage</span><i data-ic="next"></i></button>
+        <p id="phone-msg" class="msg bad" role="alert"></p>
+      </form>
     </section>
 
-    <!-- Staff: PIN pad -->
+    <!-- Staff step 2: PIN pad -->
     <section id="pin-pad" class="pin-head" hidden>
-      <button class="back" id="pin-back"><i data-ic="back"></i>Naam badlo</button>
-      <span id="pin-avatar" class="avatar xl"></span>
-      <b id="pin-name"></b>
-      <span class="muted">PIN daalo</span>
+      <button class="back" id="pin-back"><i data-ic="back"></i>Number badlo</button>
+      <span class="phone-chip" id="pin-phone"></span>
+      <span class="muted">Apna PIN daalo</span>
       <div id="pin-dots" class="pin-dots" aria-live="polite"></div>
       <div class="keypad" id="keypad"></div>
       <p id="pin-msg" class="msg bad" role="alert"></p>
@@ -43,8 +47,9 @@
     <!-- Admin: username + password -->
     <section id="admin-login" hidden>
       <form id="admin-form" class="form">
-        <label class="field">Username
-          <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="50">
+        <label class="field">Phone number
+          <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="50" placeholder="98xxx xxxxx">
+          <span class="hint">Pehli baar (phone jodne se pehle)? Apna username likho.</span>
         </label>
         <label class="field">Password
           <span class="pass-wrap">

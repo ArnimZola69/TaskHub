@@ -56,10 +56,17 @@ function currentUser(req) {
   const token = parseCookies(req)[COOKIE];
   if (!token || token.length > 100) return null;
   const u = db.prepare(
-    `SELECT u.id, u.name, u.role, u.color FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.name, u.role, u.color, u.phone, u.is_owner, u.must_change FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1`
   ).get(sha256(token), Date.now());
-  return u || null;
+  if (!u) return null;
+  return {
+    id: u.id, name: u.name, role: u.role, color: u.color, phone: u.phone,
+    isOwner: u.role === 'admin' && u.is_owner === 1,
+    mustChange: u.must_change === 1,
+    // Admins must add a phone number and (if told to) a new password before anything else.
+    needsSetup: u.role === 'admin' && (u.must_change === 1 || !u.phone),
+  };
 }
 
 function destroySession(req, res) {

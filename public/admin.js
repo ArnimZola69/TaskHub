@@ -1,88 +1,236 @@
 'use strict';
 (async () => {
-  const { api, el, dueState, ORDER, dueText, toast, modal, form, ic } = Kaam;
+  const { api, el, dueState, ORDER, dueText, toast, modal, form, ic, fmtPhone } = Kaam;
   Kaam.paintIcons();
   // Set a button's text without losing its icon.
   const label = (btn, text) => { const sp = btn.querySelector('span'); if (sp) sp.textContent = text; else btn.textContent = text; };
   const $ = (id) => document.getElementById(id);
-  const me = await api('GET', '/api/me');
+  let me = await api('GET', '/api/me');
   if (me.role !== 'admin') { location.replace('/staff.html'); return; }
-  $('logout').onclick = async () => { if (await modal({ icon: 'logout', title: 'Logout karna hai?' })) Kaam.logout(); };
+  const nice = (e) => ({
+    'Wrong current password': 'Password galat hai',
+    'Phone number already used': 'Yeh number pehle se kisi aur ka hai',
+    'Phone must be a 10-digit mobile number': 'Sahi 10 number ka mobile number daalo',
+    'PIN must be 6 digits': 'PIN 6 number ka hona chahiye',
+    'PIN too easy to guess': 'PIN bahut aasaan hai (jaise 123456, 111111) — doosra chuno',
+  }[e.message] || e.message);
+
+  // ---------- first login: phone number + own password are required ----------
+  while (me.needsSetup) {
+    const fields = [];
+    if (!me.phone) fields.push({ name: 'phone', label: 'Aapka mobile number (ab yahi aapka login ID hoga)', type: 'tel', maxlength: 16, placeholder: '98xxx xxxxx' });
+    fields.push({ name: 'current', label: me.mustChange ? 'Abhi wala (temporary) password' : 'Aapka password', type: 'password' });
+    if (me.mustChange) fields.push(
+      { name: 'next', label: 'Naya password', type: 'password', autocomplete: 'new-password', hint: 'Kam se kam 10 akshar. Sirf aapko pata ho.' },
+      { name: 'again', label: 'Naya password dobara', type: 'password', autocomplete: 'new-password' });
+    await form({
+      icon: 'lock', title: 'Account setup', ok: 'Save & continue', locked: true, fields,
+      intro: 'Suraksha ke liye: aage se aap apne phone number aur apne password se login karenge.',
+      submit: async (v) => {
+        if (me.mustChange && v.next.length < 10) throw new Error('Naya password kam se kam 10 akshar ka ho');
+        if (me.mustChange && v.next !== v.again) throw new Error('Dono naye password alag hain');
+        try {
+          if (!me.phone) await api('POST', '/api/account/phone', { current: v.current, phone: v.phone });
+          if (me.mustChange) await api('POST', '/api/account/password', { current: v.current, next: v.next });
+        } catch (e) { throw new Error(nice(e)); }
+      },
+    });
+    me = await api('GET', '/api/me');
+    toast('Account ready', 'good');
+  }
+
+  // ---------- header, account footer ----------
+  const logoutAsk = async () => { if (await modal({ icon: 'logout', title: 'Logout karna hai?' })) Kaam.logout(); };
+  $('logout').onclick = logoutAsk; $('logout2').onclick = logoutAsk;
   const bell = $('bell');
   bell.hidden = Kaam.pushEnabled();
   bell.onclick = async () => { try { await Kaam.enablePush(); bell.hidden = true; toast('Notifications on', 'good'); } catch (e) { toast(e.message, 'bad'); } };
   if (Kaam.pushEnabled()) Kaam.enablePush().catch(() => {});
-
-  // ---------- tabs ----------
-  function openTab(tab) {
-    document.querySelectorAll('.tab').forEach((x) => { x.classList.toggle('on', x.dataset.tab === tab); x.setAttribute('aria-selected', String(x.dataset.tab === tab)); });
-    for (const t of ['new', 'list', 'staff', 'settings']) $('tab-' + t).hidden = t !== tab;
-    if (tab === 'list') loadTasks();
-    if (tab === 'staff') loadStaff();
-    if (tab === 'settings') loadSettings();
-    window.scrollTo({ top: 0 });
+  function drawMe() {
+    $('me-avatar').textContent = me.name.charAt(0).toUpperCase();
+    $('me-avatar').style.setProperty('--c', me.color);
+    $('me-name').textContent = me.name;
+    $('me-role').textContent = me.isOwner ? 'Main admin' : 'Admin';
   }
-  document.querySelectorAll('.tab').forEach((b) => b.onclick = () => openTab(b.dataset.tab));
+  drawMe();
 
-  // ---------- staff & groups (sections) ----------
-  let staff = []; let groups = [];
+  // ---------- data ----------
+  let staff = []; let groups = []; let admins = [];
   let data = { tasks: [], now: Date.now(), soonMs: 2 * 3600e3 };
+  let page = 'list';
+  let currentGroup = 'all'; // 'all' | 'none' | group id — chosen in the menu
+  const inGroup = (gid) => currentGroup === 'all' || (currentGroup === 'none' ? !gid : gid === currentGroup);
   let pickedStaff = 0;
   const avatar = (st) => el('span', { class: 'avatar', cssColor: st.color }, st.name.charAt(0).toUpperCase());
   const groupOptions = () => [{ value: '', label: '— Koi group nahi —' }, ...groups.map((g) => ({ value: g.id, label: g.name }))];
-  // Group chosen in the left panel: 'all', 'none' (no group) or a group id.
-  let currentGroup = 'all';
-  const inGroup = (gid) => currentGroup === 'all' || (currentGroup === 'none' ? !gid : gid === currentGroup);
-  // Groups in the owner's order, then "no group", limited to the chosen group.
-  // Only sections that have someone (or all groups when wanted).
-  function sections(list, { showEmpty = false } = {}) {
-    const out = groups.map((g) => ({ group: g, people: list.filter((x) => x.groupId === g.id) }));
-    out.push({ group: null, people: list.filter((x) => !x.groupId) });
-    return out.filter((sct) => inGroup(sct.group ? sct.group.id : null))
-      .filter((sct) => sct.people.length || (showEmpty && sct.group));
+  const groupName = (key) => (key === 'none' ? 'Bina group' : (groups.find((g) => g.id === key) || {}).name || '');
+  // Staff split into their groups (owner's order), then "no group"; optionally only one group.
+  function sections(list, onlyCurrent) {
+    const keep = (gid) => !onlyCurrent || inGroup(gid);
+    const out = groups.filter((g) => keep(g.id)).map((g) => ({ group: g, people: list.filter((x) => x.groupId === g.id) }));
+    if (keep(null)) out.push({ group: null, people: list.filter((x) => !x.groupId) });
+    return out;
   }
-
   async function loadStaff() {
     ({ staff, groups } = await api('GET', '/api/staff'));
     if (currentGroup !== 'all' && currentGroup !== 'none' && !groups.some((g) => g.id === currentGroup)) currentGroup = 'all';
-    drawPicker(); drawStaffTab(); drawFilter(); drawSidebar();
+    drawPicker(); drawStaffPage(); drawGroupsPage(); drawFilter(); drawMenu();
   }
 
-  // Step 1 of "Naya Kaam": staff under their group headings.
+  // ---------- menu (left panel) ----------
+  let expanded = {};
+  try { expanded = JSON.parse(localStorage.getItem('kaam_menu') || '{}'); } catch {}
+  const saveExpanded = () => { try { localStorage.setItem('kaam_menu', JSON.stringify(expanded)); } catch {} };
+  const PAGES = {
+    new: { sect: 'Tasks', title: 'Naya kaam', sub: 'Kaam do — 4 aasaan step' },
+    list: { sect: 'Tasks', title: 'Sab kaam', sub: 'Rang = kitna jaldi' },
+    staff: { sect: 'Team', title: 'Staff', sub: 'Phone number + PIN se login' },
+    groups: { sect: 'Team', title: 'Groups', sub: 'Order, naam, delete' },
+    admins: { sect: 'Team', title: 'Admins', sub: 'Sirf main admin' },
+    account: { sect: 'Settings', title: 'Account', sub: 'Phone aur password' },
+    theme: { sect: 'Settings', title: 'Theme', sub: 'App ka rang-roop' },
+    notify: { sect: 'Settings', title: 'Notifications', sub: 'Is device par alerts' },
+  };
+  const isLate = (t) => dueState(t, data.now, data.soonMs).cls === 'late';
+  function groupKids(pg) {
+    const tasks = data.tasks || [];
+    const openIn = (pred) => tasks.filter((t) => t.status !== 'done' && pred(t.groupId)).length;
+    const lateIn = (pred) => tasks.filter((t) => pred(t.groupId) && isLate(t)).length;
+    const staffIn = (pred) => staff.filter((st) => pred(st.groupId)).length;
+    const n = (pred) => (pg === 'list' ? openIn(pred) : staffIn(pred));
+    const kids = [{ key: 'all', lead: ic('users'), name: pg === 'list' ? 'Sab groups' : 'Sab staff', count: n(() => true), late: pg === 'list' ? lateIn(() => true) : 0 }];
+    groups.forEach((g, i) => kids.push({ key: g.id, lead: String(i + 1), color: g.color, name: g.name, count: n((gid) => gid === g.id), late: pg === 'list' ? lateIn((gid) => gid === g.id) : 0 }));
+    if (!groups.length || staff.some((st) => !st.groupId)) kids.push({ key: 'none', lead: '–', name: 'Bina group', count: n((gid) => !gid), late: pg === 'list' ? lateIn((gid) => !gid) : 0 });
+    return kids;
+  }
+  function menuItem(it) {
+    const active = page === it.page;
+    const kids = it.kids;
+    const open = kids && (expanded[it.page] !== undefined ? expanded[it.page] : active);
+    const row = el('div', { class: 'menu-row' },
+      el('button', { class: 'menu-item' + (active ? ' on' : ''), 'aria-current': active ? 'page' : null, onclick: () => go(it.page, 'all') },
+        ic(it.icon), el('span', { class: 'side-name' }, it.name),
+        it.badge ? el('span', { class: 'badge', title: 'Late' }, it.badge) : null,
+        it.dot ? el('span', { class: 'alert-dot', title: it.dot }) : null,
+        it.count != null ? el('span', { class: 'side-count' }, it.count) : null),
+      kids ? el('button', { class: 'menu-exp' + (open ? ' open' : ''), 'aria-label': open ? 'Groups band karo' : 'Groups dikhao', 'aria-expanded': String(!!open),
+        onclick: () => { expanded[it.page] = !open; saveExpanded(); drawMenu(); } }, ic('down')) : null);
+    if (!kids) return row;
+    return el('div', { class: 'menu-group' }, row, open ? el('div', { class: 'menu-kids' }, ...kids.map((k) => el('button', {
+      class: 'side-item' + (active && currentGroup === k.key ? ' on' : ''), cssColor: k.color || null, onclick: () => go(it.page, k.key),
+    }, el('span', { class: 'idx' }, k.lead), el('span', { class: 'side-name' }, k.name),
+      k.late ? el('span', { class: 'badge', title: 'Late' }, k.late) : null, el('span', { class: 'side-count' }, k.count)))) : null);
+  }
+  function drawMenu() {
+    const lateAll = (data.tasks || []).filter(isLate).length;
+    const noPhone = staff.filter((st) => st.active && !st.phone).length;
+    const MENU = [
+      { id: 'tasks', title: 'Tasks', items: [
+        { page: 'new', icon: 'plus', name: 'Naya kaam' },
+        { page: 'list', icon: 'list', name: 'Sab kaam', badge: lateAll, kids: groupKids('list') }] },
+      { id: 'team', title: 'Team', items: [
+        { page: 'staff', icon: 'users', name: 'Staff', dot: noPhone ? `${noPhone} staff ka phone nahi` : null, kids: groupKids('staff') },
+        { page: 'groups', icon: 'folder', name: 'Groups', count: groups.length },
+        me.isOwner ? { page: 'admins', icon: 'lock', name: 'Admins' } : null].filter(Boolean) },
+      { id: 'settings', title: 'Settings', items: [
+        { page: 'account', icon: 'user', name: 'Account', dot: me.defaultPassword ? 'Default password' : null },
+        { page: 'theme', icon: 'palette', name: 'Theme' },
+        { page: 'notify', icon: 'bell', name: 'Notifications' }] },
+    ];
+    $('menu').replaceChildren(...MENU.map((sect) => {
+      const open = expanded[sect.id] !== false;
+      return el('div', { class: 'menu-sect' + (open ? ' open' : '') },
+        el('button', { class: 'menu-sect-head', 'aria-expanded': String(open), onclick: () => { expanded[sect.id] = !open; saveExpanded(); drawMenu(); } },
+          el('span', {}, sect.title), ic('down', 'chev')),
+        open ? el('div', { class: 'menu-sect-body' }, ...sect.items.map(menuItem)) : null);
+    }));
+  }
+
+  // Show/hide the panel: remembered on computers, slides in on phones.
+  const narrow = window.matchMedia('(max-width: 899px)');
+  function setPanel(open) {
+    if (narrow.matches) { document.body.classList.toggle('side-open', open); $('side-backdrop').hidden = !open; }
+    else { document.body.classList.toggle('side-closed', !open); try { localStorage.setItem('kaam_side', open ? 'open' : 'closed'); } catch {} }
+    $('side-toggle').setAttribute('aria-expanded', String(open));
+  }
+  const panelOpen = () => (narrow.matches ? document.body.classList.contains('side-open') : !document.body.classList.contains('side-closed'));
+  $('side-toggle').onclick = () => setPanel(!panelOpen());
+  $('side-close').onclick = () => setPanel(false);
+  $('side-backdrop').onclick = () => setPanel(false);
+  try { if (!narrow.matches && localStorage.getItem('kaam_side') === 'closed') setPanel(false); } catch {}
+  $('side-toggle').setAttribute('aria-expanded', String(panelOpen()));
+  $('fab').onclick = () => go('new');
+
+  // ---------- page switching (with a soft slide-in) ----------
+  function go(pg, group) {
+    if (!PAGES[pg] || (pg === 'admins' && !me.isOwner)) pg = 'list';
+    page = pg;
+    if (group !== undefined) currentGroup = group;
+    if (location.hash !== '#' + pg) location.hash = pg;
+    document.querySelectorAll('[data-page]').forEach((s) => {
+      const on = s.dataset.page === pg; s.hidden = !on;
+      if (on) { s.classList.remove('page-in'); void s.offsetWidth; s.classList.add('page-in'); }
+    });
+    const P = PAGES[pg];
+    const gName = (pg === 'list' || pg === 'staff') && currentGroup !== 'all' ? groupName(currentGroup) : '';
+    $('page-title').textContent = gName ? `${P.title} · ${gName}` : P.title;
+    $('page-sub').textContent = P.sub;
+    $('crumb').replaceChildren(el('span', { class: 'muted' }, P.sect), ic('next'), el('span', {}, P.title), ...(gName ? [ic('next'), el('span', {}, gName)] : []));
+    document.title = `${P.title} · TaskHub`;
+    $('fab').hidden = pg === 'new';
+    if (pg === 'list') { $('filter-staff').value = ''; drawFilter(); loadTasks(); }
+    if (pg === 'staff' || pg === 'groups' || pg === 'new') loadStaff();
+    if (pg === 'admins') loadAdmins();
+    if (pg === 'account') drawAccount();
+    if (pg === 'theme') drawThemes();
+    if (pg === 'notify') drawNotify();
+    drawMenu();
+    if (narrow.matches) setPanel(false);
+    window.scrollTo({ top: 0 });
+  }
+  window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (PAGES[p] && p !== page) go(p); });
+
+  // ---------- Team › Staff ----------
   function drawPicker() {
     const active = staff.filter((x) => x.active);
     const parts = [];
-    for (const { group, people } of sections(active)) {
+    for (const { group, people } of sections(active, false)) {
+      if (!people.length) continue;
       if (groups.length) parts.push(el('div', { class: 'picker-head' }, el('span', { class: 'dot', cssColor: group ? group.color : '#6b7394' }), group ? group.name : 'Bina group'));
       parts.push(...people.map((st) => el('button', {
         type: 'button', class: 'name-btn' + (st.id === pickedStaff ? ' on' : ''), cssColor: st.color,
         onclick: () => { pickedStaff = st.id; drawPicker(); },
       }, avatar(st), st.name)));
     }
-    if (!active.length) parts.push(el('button', { type: 'button', class: 'btn', onclick: () => openTab('staff') }, 'Pehle staff jodo'));
+    if (!active.length) parts.push(el('button', { type: 'button', class: 'btn', onclick: () => go('staff') }, 'Pehle staff jodo'));
     $('staff-choice').replaceChildren(...parts);
     $('ok-1').hidden = !pickedStaff;
   }
 
-  function drawStaffTab() {
+  function drawStaffPage() {
+    const noPhone = staff.filter((st) => st.active && !st.phone);
+    $('no-phone-warn').hidden = !noPhone.length;
+    $('no-phone-text').textContent = `${noPhone.map((x) => x.name).join(', ')} — phone number nahi hai, isliye login nahi kar payenge. Edit karke phone number jodo.`;
     const parts = [];
-    for (const { group, people } of sections(staff, { showEmpty: true })) {
+    let i = 0;
+    for (const { group, people } of sections(staff, true)) {
+      if (!people.length && currentGroup === 'all') continue;
       parts.push(el('div', { class: 'section' },
-        el('div', { class: 'section-head' },
-          el('span', { class: 'dot', cssColor: group ? group.color : '#6b7394' }),
-          group ? group.name : 'Bina group', el('span', { class: 'count' }, `(${people.length})`),
-          el('span', { class: 'spacer' }),
-          group ? el('button', { class: 'btn icon', 'aria-label': 'Move up', title: 'Upar', onclick: () => moveGroup(group, 'up') }, ic('up')) : null,
-          group ? el('button', { class: 'btn icon', 'aria-label': 'Move down', title: 'Neeche', onclick: () => moveGroup(group, 'down') }, ic('down')) : null,
-          group ? el('button', { class: 'btn', onclick: () => editGroup(group) }, ic('edit'), 'Rename') : null,
-          group ? el('button', { class: 'btn icon danger', 'aria-label': 'Delete group', title: 'Delete group', onclick: () => deleteGroup(group, people.length) }, ic('trash')) : null),
-        ...people.map((st) => el('div', { class: 'staff-row' + (st.active ? '' : ' off'), role: 'button', tabindex: '0', onclick: () => editStaff(st), onkeydown: (e) => { if (e.key === 'Enter') editStaff(st); } },
-          avatar(st),
-          el('span', { class: 'info' }, el('b', {}, st.name), el('br'), el('span', { class: 'muted' }, st.active ? `${st.openTasks} kaam baaki` : 'Band hai (login nahi)')),
-          el('span', { class: 'btn' }, ic('edit'), 'Edit'))),
-        people.length ? null : el('p', { class: 'muted' }, 'Is group mein abhi koi nahi. Staff ko Edit karke yahan daalo.')));
+        el('div', { class: 'section-head' }, el('span', { class: 'dot', cssColor: group ? group.color : '#6b7394' }),
+          group ? group.name : 'Bina group', el('span', { class: 'count' }, `(${people.length})`)),
+        ...people.map((st) => {
+          const row = el('div', { class: 'staff-row stagger' + (st.active ? '' : ' off'), role: 'button', tabindex: '0', onclick: () => editStaff(st), onkeydown: (e) => { if (e.key === 'Enter') editStaff(st); } },
+            avatar(st),
+            el('span', { class: 'info' }, el('b', {}, st.name), el('br'),
+              el('span', { class: 'muted' }, st.phone ? fmtPhone(st.phone) : '', st.active ? ` · ${st.openTasks} kaam baaki` : ' · Band hai')),
+            st.phone ? null : el('span', { class: 'tag warn' }, 'Phone nahi'),
+            el('span', { class: 'btn' }, ic('edit'), 'Edit'));
+          row.style.setProperty('--i', i++);
+          return row;
+        }),
+        people.length ? null : el('p', { class: 'muted' }, 'Is group mein abhi koi nahi.')));
     }
-    if (!staff.length) parts.push(el('p', { class: 'empty' }, ic('users'), 'Abhi koi staff nahi. "Staff jodo" dabao.'));
+    if (!parts.length) parts.push(el('p', { class: 'empty' }, ic('users'), 'Abhi koi staff nahi. "Staff jodo" dabao.'));
     $('staff-sections').replaceChildren(...parts);
   }
 
@@ -91,10 +239,11 @@
       icon: 'user', title: 'Naya staff', ok: 'Add staff',
       fields: [
         { name: 'name', label: 'Naam', maxlength: 40, placeholder: 'jaise: Ramesh' },
-        { name: 'pin', label: 'PIN (4-6 number)', type: 'pin', maxlength: 6, hint: 'Staff yahi PIN daal ke login karega' },
-        { name: 'groupId', label: 'Group', type: 'select', options: groupOptions(), value: '' },
+        { name: 'phone', label: 'Mobile number (login ID)', type: 'tel', maxlength: 16, placeholder: '98xxx xxxxx' },
+        { name: 'pin', label: 'PIN (6 number)', type: 'pin', maxlength: 6, hint: 'Staff ko batao. Jaise 123456 ya 111111 jaisa aasaan PIN nahi chalega.' },
+        { name: 'groupId', label: 'Group', type: 'select', options: groupOptions(), value: typeof currentGroup === 'number' ? currentGroup : '' },
       ],
-      submit: (v) => api('POST', '/api/staff', { name: v.name, pin: v.pin, groupId: v.groupId || null }),
+      submit: async (v) => { try { await api('POST', '/api/staff', { name: v.name, phone: v.phone, pin: v.pin, groupId: v.groupId || null }); } catch (e) { throw new Error(nice(e)); } },
     });
     if (done) { toast('Staff added', 'good'); loadStaff(); }
   };
@@ -104,22 +253,39 @@
       icon: 'edit', title: st.name,
       fields: [
         { name: 'name', label: 'Naam', value: st.name, maxlength: 40 },
+        { name: 'phone', label: 'Mobile number (login ID)', type: 'tel', value: st.phone || '', maxlength: 16, placeholder: '98xxx xxxxx' },
         { name: 'groupId', label: 'Group', type: 'select', options: groupOptions(), value: st.groupId || '' },
-        { name: 'pin', label: 'Naya PIN (khaali chhodo to same rahega)', type: 'pin', maxlength: 6, placeholder: '4-6 number' },
+        { name: 'pin', label: 'Naya PIN (khaali chhodo to same rahega)', type: 'pin', maxlength: 6, placeholder: '6 number' },
         { name: 'active', label: 'Chalu hai (login kar sakta hai)', type: 'toggle', value: !!st.active },
       ],
       submit: async (v) => {
         const patch = {};
         if (v.name !== st.name) patch.name = v.name;
+        if (v.phone.replace(/\D/g, '').slice(-10) !== (st.phone || '')) patch.phone = v.phone;
         if (String(v.groupId) !== String(st.groupId || '')) patch.groupId = v.groupId || null;
         if (v.pin) patch.pin = v.pin;
         if (v.active !== !!st.active) patch.active = v.active;
-        if (Object.keys(patch).length) await api('PATCH', `/api/staff/${st.id}`, patch);
+        if (Object.keys(patch).length) { try { await api('PATCH', `/api/staff/${st.id}`, patch); } catch (e) { throw new Error(nice(e)); } }
       },
     });
     if (done) { toast('Saved', 'good'); loadStaff(); }
   }
 
+  // ---------- Team › Groups ----------
+  function drawGroupsPage() {
+    $('group-list').replaceChildren(...(groups.length ? groups.map((g, i) => {
+      const n = staff.filter((st) => st.groupId === g.id).length;
+      const row = el('div', { class: 'list-row stagger', cssColor: g.color },
+        el('span', { class: 'idx' }, String(i + 1)),
+        el('span', { class: 'info' }, el('b', {}, g.name), el('br'), el('span', { class: 'muted' }, `${n} staff`)),
+        el('button', { class: 'btn icon', 'aria-label': 'Move up', title: 'Upar', disabled: i === 0, onclick: () => moveGroup(g, 'up') }, ic('up')),
+        el('button', { class: 'btn icon', 'aria-label': 'Move down', title: 'Neeche', disabled: i === groups.length - 1, onclick: () => moveGroup(g, 'down') }, ic('down')),
+        el('button', { class: 'btn', onclick: () => editGroup(g) }, ic('edit'), 'Rename'),
+        el('button', { class: 'btn icon danger', 'aria-label': 'Delete group', title: 'Delete', onclick: () => deleteGroup(g, n) }, ic('trash')));
+      row.style.setProperty('--i', i);
+      return row;
+    }) : [el('p', { class: 'empty' }, ic('folder'), 'Abhi koi group nahi. "Naya group" dabao.')]));
+  }
   $('add-group').onclick = async () => {
     const done = await form({
       icon: 'folder', title: 'Naya group', ok: 'Create',
@@ -141,75 +307,99 @@
     try { await api('DELETE', `/api/groups/${g.id}`); toast('Group deleted', 'good'); } catch (e) { toast(e.message, 'bad'); }
     loadStaff();
   }
-
-  // Task-list filter: a whole group or one person.
-  function drawFilter() {
-    const f = $('filter-staff'); const cur = f.value;
-    // Group comes from the left panel; this list picks one person inside it.
-    f.replaceChildren(el('option', { value: '' }, 'Sab staff'),
-      ...staff.filter((st) => inGroup(st.groupId)).map((st) => el('option', { value: `s:${st.id}` }, st.name)));
-    f.value = [...f.options].some((o) => o.value === cur) ? cur : '';
-  }
-
   async function moveGroup(g, dir) {
     try { await api('PATCH', `/api/groups/${g.id}`, { move: dir }); } catch (e) { toast(e.message, 'bad'); }
     loadStaff();
   }
 
-  // ---------- left groups panel ----------
-  const narrow = window.matchMedia('(max-width: 899px)');
-  function setPanel(open) {
-    if (narrow.matches) { document.body.classList.toggle('side-open', open); $('side-backdrop').hidden = !open; }
-    else { document.body.classList.toggle('side-closed', !open); try { localStorage.setItem('kaam_side', open ? 'open' : 'closed'); } catch {} }
-    $('side-toggle').setAttribute('aria-expanded', String(open));
+  // ---------- Team › Admins (main admin only) ----------
+  // Suggests a strong temporary password (no look-alike letters).
+  function tempPassword() {
+    const A = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    const r = crypto.getRandomValues(new Uint8Array(12));
+    const s = Array.from(r, (x) => A[x % A.length]).join('');
+    return `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`;
   }
-  const panelOpen = () => (narrow.matches ? document.body.classList.contains('side-open') : !document.body.classList.contains('side-closed'));
-  $('side-toggle').onclick = () => setPanel(!panelOpen());
-  $('side-close').onclick = () => setPanel(false);
-  $('side-backdrop').onclick = () => setPanel(false);
-  $('side-add-group').onclick = () => $('add-group').onclick();
-  try { if (!narrow.matches && localStorage.getItem('kaam_side') === 'closed') setPanel(false); } catch {}
-  $('side-toggle').setAttribute('aria-expanded', String(panelOpen()));
+  async function loadAdmins() {
+    if (!me.isOwner) return;
+    try { admins = await api('GET', '/api/admins'); } catch (e) { toast(e.message, 'bad'); return; }
+    $('admin-list').replaceChildren(...admins.map((a, i) => {
+      const self = a.id === me.id;
+      const row = el('div', { class: 'list-row stagger' + (a.active ? '' : ' off') },
+        el('span', { class: 'avatar' }, a.name.charAt(0).toUpperCase()),
+        el('span', { class: 'info' }, el('b', {}, a.name), el('br'), el('span', { class: 'muted' }, a.phone ? fmtPhone(a.phone) : 'Phone nahi')),
+        a.isOwner ? el('span', { class: 'tag' }, 'Main admin') : null,
+        self ? el('span', { class: 'tag' }, 'Aap') : null,
+        a.mustChange ? el('span', { class: 'tag warn' }, 'Pehli login baaki') : null,
+        a.active ? null : el('span', { class: 'tag' }, 'Band'),
+        self || a.isOwner ? el('button', { class: 'btn', onclick: () => go('account') }, ic('user'), 'Account') : el('button', { class: 'btn', onclick: () => editAdmin(a) }, ic('edit'), 'Edit'),
+        self || a.isOwner ? null : el('button', { class: 'btn', onclick: () => resetAdmin(a) }, ic('key'), 'Reset password'));
+      row.style.setProperty('--i', i);
+      return row;
+    }));
+  }
+  $('add-admin').onclick = async () => {
+    const temp = tempPassword();
+    const done = await form({
+      icon: 'lock', title: 'Naya admin', ok: 'Add admin',
+      fields: [
+        { name: 'name', label: 'Naam', maxlength: 40 },
+        { name: 'phone', label: 'Mobile number (login ID)', type: 'tel', maxlength: 16, placeholder: '98xxx xxxxx' },
+        { name: 'password', label: 'Temporary password', value: temp, hint: 'Yeh password unhe batao. Pehli login par woh apna naya password banayenge.' },
+      ],
+      submit: async (v) => { try { await api('POST', '/api/admins', v); } catch (e) { throw new Error(nice(e)); } },
+    });
+    if (done) { toast('Admin added', 'good'); loadAdmins(); }
+  };
+  async function editAdmin(a) {
+    const done = await form({
+      icon: 'edit', title: a.name,
+      fields: [
+        { name: 'name', label: 'Naam', value: a.name, maxlength: 40 },
+        { name: 'phone', label: 'Mobile number (login ID)', type: 'tel', value: a.phone || '', maxlength: 16 },
+        { name: 'active', label: 'Chalu hai (login kar sakta hai)', type: 'toggle', value: a.active },
+      ],
+      submit: async (v) => {
+        const patch = {};
+        if (v.name !== a.name) patch.name = v.name;
+        if (v.phone.replace(/\D/g, '').slice(-10) !== (a.phone || '')) patch.phone = v.phone;
+        if (v.active !== a.active) patch.active = v.active;
+        if (Object.keys(patch).length) { try { await api('PATCH', `/api/admins/${a.id}`, patch); } catch (e) { throw new Error(nice(e)); } }
+      },
+    });
+    if (done) { toast('Saved', 'good'); loadAdmins(); }
+  }
+  async function resetAdmin(a) {
+    const done = await form({
+      icon: 'key', title: `${a.name} ka password reset`, ok: 'Reset',
+      intro: 'Woh har device se logout ho jayenge aur agli login par naya password banayenge.',
+      fields: [{ name: 'password', label: 'Temporary password', value: tempPassword(), hint: 'Yeh password unhe batao.' }],
+      submit: async (v) => { try { await api('PATCH', `/api/admins/${a.id}`, { password: v.password }); } catch (e) { throw new Error(nice(e)); } },
+    });
+    if (done) { toast('Password reset', 'good'); loadAdmins(); }
+  }
 
-  function selectGroup(key) {
-    currentGroup = key;
-    $('filter-staff').value = '';
-    drawPicker(); drawStaffTab(); drawFilter(); renderTasks();
-    const g = groups.find((x) => x.id === key);
-    $('scope').hidden = key === 'all';
-    $('scope-name').textContent = key === 'none' ? 'Bina group' : g ? g.name : '';
-    $('scope').querySelector('.dot').style.setProperty('--c', g ? g.color : '#6b7394');
-    if (narrow.matches) setPanel(false);
+  // ---------- Settings › Account ----------
+  async function drawAccount() {
+    me = await api('GET', '/api/me'); drawMe();
+    $('acc-name').textContent = me.name;
+    $('acc-phone').textContent = me.phone ? fmtPhone(me.phone) : 'Nahi joda';
+    $('acc-role').textContent = me.isOwner ? 'Main admin' : 'Admin';
+    $('default-warn').hidden = !me.defaultPassword;
+    drawMenu();
   }
-  $('scope-clear').onclick = () => selectGroup('all');
-
-  function drawSidebar() {
-    const tasks = data.tasks || [];
-    const lateIn = (pred) => tasks.filter((t) => pred(t.groupId) && dueState(t, data.now, data.soonMs).cls === 'late').length;
-    const item = (key, lead, name, count, late, color) => el('button', {
-      class: 'side-item' + (currentGroup === key ? ' on' : ''), cssColor: color, 'aria-current': currentGroup === key ? 'true' : null,
-      onclick: () => selectGroup(key),
-    }, el('span', { class: 'idx' }, lead), el('span', { class: 'side-name' }, name),
-      late ? el('span', { class: 'badge', title: 'Late' }, late) : null, el('span', { class: 'side-count' }, count));
-    const ungrouped = staff.filter((st) => !st.groupId).length;
-    $('group-nav').replaceChildren(...[
-      item('all', ic('users'), 'Sab groups', staff.length, lateIn(() => true), null),
-      ...groups.map((g, i) => item(g.id, String(i + 1), g.name, staff.filter((st) => st.groupId === g.id).length, lateIn((gid) => gid === g.id), g.color)),
-      ungrouped || !groups.length ? item('none', '–', 'Bina group', ungrouped, lateIn((gid) => !gid), null) : null,
-      groups.length ? null : el('p', { class: 'muted side-hint' }, 'Abhi koi group nahi. Kitchen, Delivery jaise groups banao.')].filter(Boolean));
-  }
-
-  // ---------- settings ----------
-  let me2 = me;
-  async function loadSettings() {
-    me2 = await api('GET', '/api/me');
-    $('my-username').textContent = me2.username || me2.name;
-    $('default-warn').hidden = !me2.defaultPassword;
-    $('settings-dot').hidden = !me2.defaultPassword;
-    $('push-state').textContent = Kaam.pushEnabled() ? 'Is device par chalu hai' : 'Is device par band hai';
-    drawThemes();
-    $('push-on').hidden = Kaam.pushEnabled();
-  }
+  $('change-phone').onclick = async () => {
+    const done = await form({
+      icon: 'user', title: 'Phone number badlo', ok: 'Save',
+      intro: 'Naya number hi aapka login ID ban jayega.',
+      fields: [
+        { name: 'phone', label: 'Naya mobile number', type: 'tel', maxlength: 16, placeholder: '98xxx xxxxx' },
+        { name: 'current', label: 'Aapka password', type: 'password' },
+      ],
+      submit: async (v) => { try { await api('POST', '/api/account/phone', { current: v.current, phone: v.phone }); } catch (e) { throw new Error(nice(e)); } },
+    });
+    if (done) { toast('Phone number changed', 'good'); drawAccount(); }
+  };
   $('change-pass').onclick = async () => {
     const done = await form({
       icon: 'key', title: 'Password badlo', ok: 'Change password',
@@ -221,23 +411,46 @@
       submit: async (v) => {
         if (v.next.length < 10) throw new Error('Naya password kam se kam 10 akshar ka ho');
         if (v.next !== v.again) throw new Error('Dono naye password alag hain');
-        try { await api('POST', '/api/account/password', { current: v.current, next: v.next }); }
-        catch (e) { throw new Error(e.message === 'Wrong current password' ? 'Abhi wala password galat hai' : e.message); }
+        try { await api('POST', '/api/account/password', { current: v.current, next: v.next }); } catch (e) { throw new Error(nice(e)); }
       },
     });
-    if (done) { toast('Password changed. Other devices signed out.', 'good'); loadSettings(); }
+    if (done) { toast('Password changed. Other devices signed out.', 'good'); drawAccount(); }
   };
-  $('push-on').onclick = async () => { try { await Kaam.enablePush(); toast('Notifications on', 'good'); bell.hidden = true; } catch (e) { toast(e.message, 'bad'); } loadSettings(); };
-  // Theme picker: applies instantly, saved on this device.
+
+  // ---------- Settings › Theme (live preview of each theme) ----------
   function drawThemes() {
     const cur = Kaam.currentTheme();
-    $('theme-grid').replaceChildren(...Kaam.THEMES.map((t) => el('button', {
-      type: 'button', class: 'theme-opt' + (t.id === cur ? ' on' : ''), 'aria-pressed': String(t.id === cur),
-      onclick: () => { Kaam.setTheme(t.id); drawThemes(); },
-    }, el('span', { class: 'sw' }, ...t.sw.map((c) => el('span', { cssColor: c }))), el('b', {}, t.name), el('small', {}, t.desc))));
+    $('theme-grid').replaceChildren(...Kaam.THEMES.map((t, i) => {
+      const card = el('button', {
+        type: 'button', class: 'theme-opt stagger' + (t.id === cur ? ' on' : ''), 'aria-pressed': String(t.id === cur),
+        onclick: () => { Kaam.setTheme(t.id); drawThemes(); toast(`Theme: ${t.name}`, 'good'); },
+      },
+      el('span', { class: 'tp', 'data-theme': t.id },
+        el('span', { class: 'tp-side' }, el('i'), el('i'), el('i')),
+        el('span', { class: 'tp-main' },
+          el('span', { class: 'tp-card late' }, el('i'), el('b')),
+          el('span', { class: 'tp-card later' }, el('i'), el('b')),
+          el('span', { class: 'tp-btn' }))),
+      el('span', { class: 'tp-name' }, el('b', {}, t.name), t.id === cur ? ic('check') : null), el('small', {}, t.desc));
+      card.style.setProperty('--i', i);
+      return card;
+    }));
   }
-  $('goto-staff').onclick = () => openTab('staff');
-  $('logout2').onclick = $('logout').onclick;
+
+  // ---------- Settings › Notifications ----------
+  function drawNotify() {
+    $('push-state').textContent = Kaam.pushEnabled() ? 'Is device par chalu hai' : 'Is device par band hai';
+    $('push-on').hidden = Kaam.pushEnabled();
+  }
+  $('push-on').onclick = async () => { try { await Kaam.enablePush(); toast('Notifications on', 'good'); bell.hidden = true; } catch (e) { toast(e.message, 'bad'); } drawNotify(); };
+
+  // Task-list filter: one person inside the group chosen in the menu.
+  function drawFilter() {
+    const f = $('filter-staff'); const cur = f.value;
+    f.replaceChildren(el('option', { value: '' }, 'Sab staff'),
+      ...staff.filter((st) => inGroup(st.groupId)).map((st) => el('option', { value: `s:${st.id}` }, st.name)));
+    f.value = [...f.options].some((o) => o.value === cur) ? cur : '';
+  }
 
   // ---------- new task ----------
   const ICONS = ['🧹', '🧽', '🍳', '🚚', '🛒', '📞', '💰', '🔧', '📦', '🧺', '🪴', '🗑️', '🚗', '📋'];
@@ -343,7 +556,7 @@
   // ---------- task list ----------
   let filter = 'all';
   async function loadTasks() {
-    try { data = await api('GET', '/api/tasks'); renderTasks(); } catch {}
+    try { data = await api('GET', '/api/tasks'); renderTasks(); drawMenu(); } catch {}
   }
   $('filter-staff').onchange = renderTasks;
   let playingAudio = null;
@@ -363,9 +576,6 @@
   function renderTasks() {
     const now = data.now;
     const all = data.tasks.map((t) => ({ t, s: dueState(t, now, data.soonMs) }));
-    const lateCount = all.filter((x) => x.s.cls === 'late').length;
-    $('late-badge').hidden = !lateCount; $('late-badge').textContent = lateCount;
-    drawSidebar();
     const fid = Number(($('filter-staff').value || ':').split(':')[1] || 0);
     const mine = all.filter((x) => inGroup(x.t.groupId) && (!fid || x.t.staffId === fid));
     const c = (k) => mine.filter((x) => x.s.cls === k).length;
@@ -377,8 +587,9 @@
     const list = mine.filter((x) => filter === 'all' || x.s.cls === filter)
       .sort((a, b) => ORDER[a.s.cls] - ORDER[b.s.cls] || a.t.dueAt - b.t.dueAt);
     if (!list.length) { $('task-list').replaceChildren(el('p', { class: 'empty' }, ic('list'), 'Koi kaam nahi')); return; }
-    $('task-list').replaceChildren(...list.map(({ t, s }) => {
-      const card = el('article', { class: `card ${s.cls}` });
+    $('task-list').replaceChildren(...list.map(({ t, s }, i) => {
+      const card = el('article', { class: `card ${s.cls} stagger` });
+      card.style.setProperty('--i', i);
       card.append(
         el('div', { class: 'card-head' },
           el('span', { class: 'icon-tile' }, t.icon),
@@ -399,8 +610,10 @@
     }));
   }
 
+
   await loadStaff();
-  loadTasks();
-  if (me.role === 'admin') api('GET', '/api/me').then((m) => { $('settings-dot').hidden = !m.defaultPassword; }).catch(() => {});
+  await loadTasks();
+  const start = location.hash.slice(1);
+  go(PAGES[start] ? start : 'list');
   setInterval(() => { if (!playingAudio) loadTasks(); }, 30e3);
 })();

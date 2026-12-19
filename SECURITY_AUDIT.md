@@ -1,8 +1,8 @@
 # Security Audit
 
-**Last full audit:** 2026-12-19 (Session 009, TaskHub name, groups panel, logo). Previous: 2026-12-19 (Session 008), 2026-12-19 (Session 007), 2026-12-18 (Session 006), 2026-12-18 (Session 005), 2026-12-18 (Session 004), 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
-**How:** every endpoint read line by line + `npm test` (29 automated security tests in
-`test/security.test.js` and `test/default-admin.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
+**Last full audit:** 2026-12-19 (Session 010, phone login, main admin + admins, new menu). Previous: 2026-12-19 (Session 009), 2026-12-19 (Session 008), 2026-12-19 (Session 007), 2026-12-18 (Session 006), 2026-12-18 (Session 005), 2026-12-18 (Session 004), 2026-12-15 (Session 003), 2026-12-14 (Session 002), 2026-12-09 (Session 001).
+**How:** every endpoint read line by line + `npm test` (34 automated security tests in
+`test/security.test.js`, `test/default-admin.test.js` and `test/accounts.test.js`, all passing) + `npm audit --omit=dev` (0 vulnerabilities).
 
 ## Protections on every request
 | Layer | What it does (simple words) | Where |
@@ -17,30 +17,44 @@
 | Static files | Only files that exist in `public/` at start-up can be served; no `../` tricks | `server/index.js` |
 | Errors | Users only see short messages, never code details | `server/index.js` |
 
-## Endpoint table (all 20 endpoints)
+## Endpoint table (all 23 endpoints)
+Access: public · user (any login) · admin · owner (main admin only). Every admin endpoint except the 4 marked "setup" is **blocked (403) while an admin still has to add a phone number or replace a temporary password**.
+
 | # | Endpoint | Who | Checks | Result |
 |---|---|---|---|---|
-| 1 | `GET /api/login-staff` | public | Returns only id, first name, colour of active staff. Needed for the tap-your-name login. | OK (see risk R1) |
-| 2 | `POST /api/login` | public | CSRF, 2 KB limit, input checks, lockout, same error for unknown user and wrong password, constant-time compare | OK (see risk R2) |
-| 3 | `POST /api/logout` | public | CSRF; deletes session on server | OK |
-| 4 | `GET /api/me` | user | Returns own id, name, role, colour. Admins also get their username and `defaultPassword` yes/no (never the password or hash). | OK |
-| 5 | `GET /api/staff` | admin | Staff list + groups. No PIN hashes returned | OK |
-| 6 | `POST /api/staff` | admin | CSRF, name 1–40, PIN 4–6 digits, hashed, group must exist | OK |
-| 7 | `PATCH /api/staff/:id` | admin | CSRF, staff-only target (cannot edit admins), group must exist or be empty, new PIN or "off" logs staff out everywhere and removes their push devices | OK |
-| 8 | `GET /api/tasks` | user | Staff get only their own tasks, without the English owner text; limit 300/1000 rows | OK |
-| 9 | `POST /api/tasks` | admin | CSRF, text 1–500, icon from fixed list, due date within sane range, staff must be active | OK |
-| 10 | `PATCH /api/tasks/:id` | user | Staff: own task only, may only send `status` = doing/done. Admin: each field checked; column names fixed in code | OK |
-| 11 | `DELETE /api/tasks/:id` | admin | CSRF; also deletes the voice file | OK |
-| 12 | `POST /api/tasks/:id/audio` | admin | CSRF, 3 MB limit, 5 allowed audio types, real file bytes checked, random file name, file mode 600 | OK |
-| 13 | `GET /api/tasks/:id/audio` | user | Own task only (404 otherwise), stored type + `nosniff`, `no-store` cache | OK |
-| 14 | `POST /api/translate` | admin | CSRF, 500 chars, 30/min per admin (limits AI cost) | OK (see risk R4) |
-| 15 | `GET /api/push/key` | user | Public VAPID key only (private key never leaves server) | OK |
-| 17 | `POST /api/account/password` | admin | CSRF, 2 KB, must give the **current** password (wrong → 403, 5 wrong → locked 15 min), new password min 10 and different, scrypt-hashed. Logs out every other device of that admin; this device gets a fresh session. | OK |
-| 18 | `POST /api/groups` | admin | CSRF, name 1–30, no duplicate names (any case), max 50 groups | OK |
-| 19 | `PATCH /api/groups/:id` | admin | CSRF; rename (no duplicate names) and/or `move: up/down` (fixed values only; order rewritten inside a transaction); 404 if missing; empty body 400 | OK |
-| 20 | `DELETE /api/groups/:id` | admin | CSRF; staff in the group are kept and become "no group" (database `ON DELETE SET NULL`) | OK |
-| 16 | `POST /api/push/subscribe` | user | CSRF, 4 KB, only https endpoints of real push services (Google, Mozilla, Apple, Microsoft), key format check, max 5 devices/person | OK |
+| 1 | `POST /api/login` | public | CSRF, 2 KB, phone format check; staff = phone + PIN, admin = phone + password; username only for an admin with no phone yet (first login); same error for unknown number / wrong secret; lockout 5 per account+device, 20 per device; constant-time compare | OK (R2) |
+| 2 | `POST /api/logout` | public | CSRF; deletes session on server | OK |
+| 3 | `GET /api/me` | user, setup | Own data only (name, role, colour, phone). Admins also get main-admin flag, setup flags, username, `defaultPassword` yes/no. Never hashes | OK |
+| 4 | `POST /api/account/password` | admin, setup | Current password required (403 wrong, 5 wrong → 15 min lock), new ≥10 and different, clears "must change", logs out other devices | OK |
+| 5 | `POST /api/account/phone` | admin, setup | Current password required (same lock), phone format, phone unique across all users | OK |
+| 6 | `GET /api/admins` | owner | List without hashes | OK |
+| 7 | `POST /api/admins` | owner | CSRF, name 1–40, phone format + unique, temporary password ≥10, new admin must change it at first login, max 20 admins | OK |
+| 8 | `PATCH /api/admins/:id` | owner | Not self, not the main admin (403). Name, phone (unique), switch off (logs out + removes push), reset password (temporary, must change, logs out) | OK |
+| 9 | `GET /api/staff` | admin | Staff (with phone) + groups, no hashes | OK |
+| 10 | `POST /api/staff` | admin | CSRF, name 1–40, phone format + unique, **6-digit PIN, easy PINs refused**, group must exist | OK |
+| 11 | `PATCH /api/staff/:id` | admin | Staff-only target, phone unique, new PIN 6 digits (logs out), switch off (logs out + removes push), group exists | OK |
+| 12 | `POST /api/groups` | admin | CSRF, name 1–30, no duplicates, max 50, added last in order | OK |
+| 13 | `PATCH /api/groups/:id` | admin | Rename (no duplicates) and/or `move: up/down` (fixed values, transaction) | OK |
+| 14 | `DELETE /api/groups/:id` | admin | Staff kept, become "no group" | OK |
+| 15 | `GET /api/tasks` | user | Staff: own tasks only, no English owner text, no group. Admin: all. Row limits | OK |
+| 16 | `POST /api/tasks` | admin | Text 1–500, icon from fixed list, sane due date, active staff | OK |
+| 17 | `PATCH /api/tasks/:id` | user | Staff: own task, only `status` doing/done. Admin: each field checked, fixed column names | OK |
+| 18 | `DELETE /api/tasks/:id` | admin | Also deletes the voice file | OK |
+| 19 | `POST /api/tasks/:id/audio` | admin | 3 MB, 5 audio types, real bytes checked, random name, mode 600 | OK |
+| 20 | `GET /api/tasks/:id/audio` | user | Own task only (404 otherwise), stored type + `nosniff`, `no-store` | OK |
+| 21 | `POST /api/translate` | admin | 500 chars, 30/min per admin | OK (R4) |
+| 22 | `GET /api/push/key` | user | Public VAPID key only | OK |
+| 23 | `POST /api/push/subscribe` | user | Only real push services' https hosts, key format, max 5 devices | OK |
 
+Removed in Session 010: `GET /api/login-staff` (public list of staff names).
+
+## Session 010 check (phone login, main admin, admins, new menu)
+- Owner chose phone + PIN/password without SMS codes. Login IDs are now phone numbers; the public staff-name list is removed (**R1 fixed**). New staff PINs must be 6 digits and not easy patterns (older 4-digit PINs still work until changed).
+- Main admin (owner) role: only they can list/add/edit/switch off/reset admins; they can not lock themselves out through the admin endpoints.
+- First login (default Keshav, or any admin with a temporary password / no phone) is **forced** to add a phone and choose a new password; the server blocks all other admin endpoints until then (**R9 much reduced**: the default password only works once, for setup).
+- Username login stops working as soon as that admin has a phone number.
+- 4 new endpoints, 1 removed, migration v4 (`phone` unique, `is_owner`, `must_change`). 34 tests incl. 4 new account tests. Screens only otherwise; CSP unchanged.
+- Phone numbers are personal data: stored only in the local database (`KaamData`), shown only to admins (staff see none). Back-ups of `KaamData` contain them — keep back-ups private.
 
 ## Session 009 check (TaskHub name, groups panel, logo)
 - Endpoint 19 extended with `move` (only `up`/`down` allowed); new test covers order, no-op at the top, bad values, staff 403. Migration v3 adds `groups.position`. All 20 endpoints re-checked.
@@ -86,11 +100,11 @@
 - Browser alert/confirm/prompt boxes replaced by in-app pop-ups; typed text is shown with `textContent` only (no HTML injection).
 
 ## Open risks (not fixed — owner decision needed)
-- **R1 — Staff names visible before login.** Anyone who can open the app sees staff first names. Needed so staff can tap their name instead of typing. Fix if needed: run the app only on shop Wi-Fi / VPN.
-- **R2 — 4-digit PINs are short.** Lockout stops guessing from one device, but an attacker with many devices/IPs could try more. Advice: use 6-digit PINs, keep the app on private network or behind a login proxy.
+- **R1 — (fixed in Session 010)** Staff names are no longer shown before login.
+- **R2 — PIN guessing.** Login now needs the right phone number *and* PIN; new PINs are 6 digits; lockout per number and per device. Someone who knows a staff member's number and tries from many devices could still guess slowly. Keep the app on private Wi-Fi / behind HTTPS.
 - **R3 — Lockout memory resets on restart.** Counters are in memory. Small risk; restarting the app clears them.
 - **R4 — AI translation sends task text to Anthropic** (only if `ANTHROPIC_API_KEY` is set). Off by default. Don't put private customer data in task text if it's on.
 - **R5 — HTTPS is not built in.** (The double-click start files run plain http for easy local use.) Must run behind an HTTPS proxy (e.g. Caddy) for real use; push notifications and the microphone only work on HTTPS. Don't set `COOKIE_SECURE=0` in real use.
 - **R6 — `TRUST_PROXY=1`** must only be set when the app is behind a proxy; otherwise people could fake their IP to dodge the login lock.
-- **R9 — Known default admin password (owner's choice).** `Keshav` / `Keshav` is written in the code on GitHub and is short. Anyone who can open the app and knows or guesses it gets full admin. Lockout slows guessing, but this password is easy to guess. **Change it** in ⚙️ Settings → 🔑 Password badlo (or `npm run create-admin -- keshav`), min 10 characters, especially before the app is reachable from outside your Wi-Fi.
+- **R9 — Default admin password (reduced).** `Keshav` / `Keshav` only works for the very first login, which is forced to set a phone number and a new password before anything else is allowed. Set it up straight after installing.
 - **R7 — Backups.** `KaamData` (or `data/` when started with `npm start`) holds the database + voice notes and is not backed up by the app. Copy it regularly.

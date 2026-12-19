@@ -5,6 +5,7 @@
 //   task.deleted   { taskId, by }    staff.created { staffId }
 //   staff.updated  { staffId, changes }
 //   group.created  { groupId }       group.deleted { groupId }
+//   admin.created  { adminId }       admin.updated { adminId, changes }
 const { EventEmitter } = require('node:events');
 const bus = new EventEmitter();
 bus.setMaxListeners(50);
